@@ -1,4 +1,4 @@
-# setlane (vormals Crowdcue bzw. Playlist Manager) v2.1
+# setlane (vormals Crowdcue bzw. Playlist Manager) v2.3
 
 Web-App (PWA) zum Verwalten, Sortieren und Importieren von Spotify-Playlists. Läuft direkt im Browser (PC und iPhone) und kommt ohne Server aus. Gehostet wird sie über GitHub Pages.
 Nachfolger des Python-Tools „Spotify Universal Playlist Manager & Importer“.
@@ -43,3 +43,10 @@ Geänderte Dateien hochladen und dabei gleiche Namen überschreiben. Der Service
 - Logik-Tests: `node tests/match.test.mjs`
 - Lokal testen: `python3 -m http.server 8000` → http://localhost:8000/. Dafür muss zusätzlich `http://localhost:8000/` als Redirect URI im Dashboard stehen. Spotify erlaubt `localhost` eventuell nicht, dann `http://127.0.0.1:8000/` verwenden.
 - Struktur: `js/auth.js` (PKCE), `js/spotify.js` (API), `js/deezer.js` (BPM), `js/match.js` (Parser/Matching/Algorithmen), `js/importer.js`, `js/store.js` (IndexedDB), `js/app.js` (UI)
+
+## Neu in v2.3: eigene Werte, rekordbox-Abgleich, Gig-Export
+
+- **Werte nachtragen:** fehlende BPM/Tonart von Hand (mit Tap-Tempo) eintragen; gespeichert lokal in IndexedDB (`overrides`), Vorrang vor allen anderen Quellen. Reihenfolge: von Hand > rekordbox > ReccoBeats > Deezer.
+- **rekordbox-Abgleich:** rekordbox-XML (Datei › Sammlung im xml-Format exportieren) laden; Abgleich über Kerntitel + gemeinsames Interpreten-Wort (`js/library.js`). Übernimmt rekordbox-BPM/Tonart, markiert vorhandene Dateien.
+- **Gig-Export:** Kaufliste (Beatport/Bandcamp/Traxsource, CSV mit ISRC), M3U und rekordbox-Playlist-XML nur mit vorhandenen Dateien.
+- Tests: `node tests/library.test.mjs`

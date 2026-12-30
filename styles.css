@@ -265,3 +265,14 @@ table.tracks { width: 100%; border-collapse: collapse; min-width: 600px; }
   .toolbar .mini { flex: 1 1 45%; }
   .seg { width: 100%; }
 }
+
+/* v2.3: eigene Werte, rekordbox, Gig-Export */
+.badge.ok { background: transparent; color: var(--ok, #3ccf8e); border: 1px solid currentColor; }
+.bpm-own { border-bottom: 1px dotted var(--accent); }
+.chip.act { cursor: pointer; border-color: var(--accent); color: var(--accent); background: transparent; font: inherit; }
+.chip.act:hover { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+ol.shop { margin: 6px 0 10px; padding-left: 22px; max-height: 42vh; overflow: auto; }
+ol.shop li { padding: 5px 0; border-bottom: 1px solid var(--line, rgba(127,127,127,.2)); font-size: 13px; }
+.shop-links { display: inline-flex; gap: 10px; flex-wrap: wrap; margin-left: 4px; }
+.shop-links a { color: var(--accent); font-size: 12px; }
+.link-btn { color: var(--accent); cursor: pointer; text-decoration: underline; }

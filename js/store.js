@@ -2,7 +2,7 @@
 import { CONFIG } from "./config.js";
 
 const DB_NAME = "playlist-manager";
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 let dbPromise = null;
 
 function openDb() {
@@ -16,6 +16,9 @@ function openDb() {
         const s = db.createObjectStore("backups", { keyPath: "id", autoIncrement: true });
         s.createIndex("ts", "ts");
       }
+      // v2: von Hand nachgetragene Werte und die rekordbox-Sammlung – bleiben beim Leeren des BPM-Caches erhalten
+      if (!db.objectStoreNames.contains("overrides")) db.createObjectStore("overrides");
+      if (!db.objectStoreNames.contains("library")) db.createObjectStore("library");
     };
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);
@@ -95,4 +98,32 @@ async function pruneBackups() {
   const all = await listBackups();
   const excess = all.slice(CONFIG.MAX_BACKUPS);
   for (const b of excess) await deleteBackup(b.id);
+}
+
+// ---------- Eigene Werte (BPM/Tonart von Hand) ----------
+export async function getAllOverrides() {
+  const out = new Map();
+  await tx("overrides", "readonly", (s) => new Promise((res) => {
+    const r = s.openCursor();
+    r.onsuccess = () => { const c = r.result; if (c) { out.set(c.key, c.value); c.continue(); } else res(); };
+    r.onerror = () => res();
+  }));
+  return out;
+}
+
+export async function setOverride(trackId, value) {
+  await tx("overrides", "readwrite", (s) => { if (value) s.put(value, trackId); else s.delete(trackId); });
+}
+
+// ---------- rekordbox-Sammlung ----------
+export async function saveLibrary(lib) {
+  await tx("library", "readwrite", (s) => { s.put(lib, "current"); });
+}
+
+export async function loadLibrary() {
+  return (await tx("library", "readonly", (s) => reqP(s.get("current")))) || null;
+}
+
+export async function clearLibrary() {
+  await tx("library", "readwrite", (s) => { s.delete("current"); });
 }

@@ -8,6 +8,7 @@ import { buildSet, rateTransition, bpmGap, keyCost } from "./setplan.js";
 import { findDuplicates, planReorder, planRemoval, spreadShuffle, normalize } from "./match.js";
 import { $, $$, esc, fmtDuration, fmtDate, status, progress, modal, alertBox, confirmBox, promptBox, saveFile, safeFileName } from "./ui.js";
 import { initImport, refreshImportTargets } from "./importer.js";
+import { parseRekordboxXml, matchAll, isFile, shopLinks, buildRekordboxXml, buildM3u, tapBpm, CAMELOT_KEYS, camelotLabel } from "./library.js";
 
 // ---------------- Zustand ----------------
 export const S = {
@@ -26,6 +27,9 @@ export const S = {
   enrichGen: 0,
   rowOf: new Map(),
   lastClicked: null,
+  overrides: new Map(), // Spotify-ID -> { bpm, camelot } von Hand
+  lib: null,            // rekordbox-Sammlung { ts, filename, entries }
+  libMatch: new Map(),  // Track-Objekt -> Bibliothekseintrag
 };
 
 // ---------------- Allgemein ----------------
@@ -184,10 +188,188 @@ async function loadTracks(id) {
   }
   S.original = items;
   S.ordered = items.slice();
+  matchLibrary();
+  items.forEach((t) => { if (t.id && !t.local && t.type === "track" && t.bpm == null) t.bpmState = "pending"; });
   applyFilter();
   updateUi();
   status(`${items.length} Titel geladen${S.canEdit ? "" : " (nur lesen)"}.`, "ok");
   enrich();
+}
+
+// ---------------- Eigene Werte und rekordbox ----------------
+const roundBpm = (b) => (b == null ? null : Math.abs(b - Math.round(b)) < 0.05 ? Math.round(b) : Math.round(b * 10) / 10);
+
+// Reihenfolge der Quellen: von Hand > rekordbox-Analyse > ReccoBeats/Deezer
+function applyKnownValues(t) {
+  const ov = t.id ? S.overrides.get(t.id) : null;
+  const le = S.libMatch.get(t) || null;
+  t.owned = le && isFile(le) ? le : null;
+  if (ov && ov.bpm != null) { t.bpm = roundBpm(ov.bpm); t.bpmSource = "manual"; t.bpmState = "done"; }
+  else if (le && le.bpm != null) { t.bpm = roundBpm(le.bpm); t.bpmSource = "rekordbox"; t.bpmState = "done"; }
+  if (ov && ov.camelot) { t.camelot = ov.camelot; t.keySource = "manual"; t.keyLocked = true; }
+  else if (le && le.camelot) { t.camelot = le.camelot; t.keySource = "rekordbox"; t.keyLocked = true; }
+}
+
+function matchLibrary() {
+  S.libMatch = S.lib && S.lib.entries ? matchAll(S.original.filter((t) => t.type === "track"), S.lib.entries) : new Map();
+  S.original.forEach(applyKnownValues);
+}
+
+const isMissing = (t) => t.id && !t.local && t.type === "track" && (t.bpm == null || !t.camelot);
+
+async function loadLibraryFile(file) {
+  const entries = parseRekordboxXml(await file.text());
+  if (!entries.length) throw new Error("In der Datei stehen keine Titel.");
+  S.lib = { ts: Date.now(), filename: file.name, entries };
+  await store.saveLibrary(S.lib);
+  matchLibrary();
+  applyFilter();
+  if (S.tab === "set") renderSetForm();
+  const files = entries.filter(isFile).length;
+  status(`rekordbox-Sammlung geladen: ${entries.length} Titel (${files} Dateien)${S.pl ? `, ${S.libMatch.size} davon in dieser Playlist erkannt` : ""}.`, "ok");
+}
+
+function keyOptions(cur) {
+  return `<option value="">unbekannt</option>` + CAMELOT_KEYS.map(([c, k]) => `<option value="${c}"${c === cur ? " selected" : ""}>${c} · ${k}</option>`).join("");
+}
+
+const SRC_TEXT = { manual: "von Hand", rekordbox: "aus rekordbox", reccobeats: "ReccoBeats", deezer: "Deezer", version: "andere Fassung (Deezer)" };
+
+// Dialog zum Nachtragen. queue: { pos, total } für den Durchlauf durch fehlende Werte.
+function editValues(t, queue = null) {
+  const links = shopLinks(t);
+  const hasOv = S.overrides.has(t.id);
+  const src = [t.bpm != null ? `BPM ${SRC_TEXT[t.bpmSource] || t.bpmSource || ""}` : "", t.camelot ? `Tonart ${SRC_TEXT[t.keySource] || "ReccoBeats"}` : ""].filter(Boolean).join(" · ");
+  let taps = [];
+  const collect = (root, act) => {
+    const raw = root.querySelector("#evBpm").value.replace(",", ".").trim();
+    const bpm = raw === "" ? null : parseFloat(raw);
+    if (bpm != null && !(bpm >= 40 && bpm <= 250)) { root.querySelector("#evErr").textContent = "BPM bitte zwischen 40 und 250."; return undefined; }
+    return { act, bpm, camelot: root.querySelector("#evKey").value || null };
+  };
+  const buttons = queue
+    ? [{ label: "Fertig", value: { act: "done" } }, { label: "Überspringen", value: { act: "skip" } }, { label: "Speichern & weiter", kind: "primary", value: (r) => collect(r, "save") }]
+    : [{ label: "Abbrechen", value: null }, ...(hasOv ? [{ label: "Zurücksetzen", value: { act: "reset" } }] : []), { label: "Speichern", kind: "primary", value: (r) => collect(r, "save") }];
+  return modal({
+    title: queue ? `Werte nachtragen · ${queue.pos} von ${queue.total}` : "BPM und Tonart",
+    html: `<p><b>${esc(t.artist)} – ${esc(t.name)}</b>${t.owned ? ` <span class="badge ok">Datei</span>` : ""}</p>
+      <div class="row wrap"><a class="btn small" href="https://open.spotify.com/track/${esc(t.id)}" target="_blank" rel="noopener">In Spotify anhören</a>
+      <a class="btn small" href="${links.beatport}" target="_blank" rel="noopener">Auf Beatport nachsehen</a></div>
+      <label class="muted small" for="evBpm">BPM</label>
+      <div class="row wrap"><input id="evBpm" class="input num" type="text" inputmode="decimal" value="${t.bpm ?? ""}" style="width:90px" />
+        <button type="button" class="btn" id="evTap">Tippen</button>
+        <button type="button" class="btn small ghost" id="evHalf" title="Halbes Tempo">÷2</button>
+        <button type="button" class="btn small ghost" id="evDouble" title="Doppeltes Tempo">×2</button>
+        <span id="evTapInfo" class="muted small"></span></div>
+      <p class="muted small" style="margin:4px 0 10px">Titel abspielen und im Takt der Bassdrum auf „Tippen“ drücken. Ab vier Schlägen steht der Wert im Feld.</p>
+      <label class="muted small" for="evKey">Tonart (Camelot)</label>
+      <select id="evKey" class="input">${keyOptions(t.camelot)}</select>
+      <p id="evErr" class="small" style="color:var(--danger);margin:6px 0 0"></p>
+      ${src ? `<p class="muted small" style="margin:6px 0 0">Bisher: ${esc(src)}</p>` : ""}`,
+    buttons,
+    onOpen: (root) => {
+      const inp = root.querySelector("#evBpm");
+      root.querySelector("#evTap").onclick = () => {
+        const now = performance.now();
+        if (taps.length && now - taps[taps.length - 1] > 2000) taps = [];
+        taps.push(now);
+        const b = tapBpm(taps);
+        root.querySelector("#evTapInfo").textContent = b ? `${b} BPM (${taps.length} Schläge)` : `${taps.length} …`;
+        if (b) inp.value = b;
+      };
+      const scale = (f) => { const v = parseFloat(inp.value.replace(",", ".")); if (v) inp.value = roundBpm(v * f); };
+      root.querySelector("#evHalf").onclick = () => scale(0.5);
+      root.querySelector("#evDouble").onclick = () => scale(2);
+    },
+  });
+}
+
+async function saveValues(t, r) {
+  if (r.act === "reset") {
+    S.overrides.delete(t.id);
+    await store.setOverride(t.id, null);
+    if (t.bpmSource === "manual") { t.bpm = null; t.bpmSource = null; t.bpmState = "error"; }
+    if (t.keySource === "manual") { t.camelot = null; t.keySource = null; t.keyLocked = false; }
+    applyKnownValues(t);
+    return;
+  }
+  const prev = S.overrides.get(t.id) || {};
+  const bpm = r.bpm != null && (r.bpm !== t.bpm || prev.bpm != null) ? r.bpm : null;
+  const camelot = r.camelot && (r.camelot !== t.camelot || prev.camelot) ? r.camelot : null;
+  const v = bpm != null || camelot ? { bpm, camelot, ts: Date.now() } : null;
+  if (v) S.overrides.set(t.id, v); else S.overrides.delete(t.id);
+  await store.setOverride(t.id, v);
+  applyKnownValues(t);
+}
+
+async function actEditSelected() {
+  const t = S.view.find((x) => S.sel.has(x));
+  if (!t) return;
+  if (!t.id || t.local) return alertBox("Nicht möglich", "Für lokale Dateien und Podcasts können keine Werte gespeichert werden.");
+  const r = await editValues(t);
+  if (!r) return;
+  await saveValues(t, r);
+  refreshRow(t);
+  updateUi();
+  status(r.act === "reset" ? "Eigene Werte entfernt. Fehlende Werte werden beim nächsten Laden neu abgefragt." : `Gespeichert: ${t.artist} – ${t.name}${t.bpm != null ? ` · ${t.bpm} BPM` : ""}${t.camelot ? ` · ${t.camelot}` : ""}.`, "ok");
+}
+
+async function actFillMissing() {
+  const queue = S.view.filter(isMissing);
+  if (!queue.length) return status("Alle Titel haben BPM und Tonart.", "ok");
+  let saved = 0;
+  for (let i = 0; i < queue.length; i++) {
+    const t = queue[i];
+    const r = await editValues(t, { pos: i + 1, total: queue.length });
+    if (!r || r.act === "done") break;
+    if (r.act === "save") { await saveValues(t, r); saved++; refreshRow(t); }
+  }
+  updateUi();
+  if (S.tab === "set") renderSetForm();
+  status(saved ? `${saved} Titel ergänzt. Die Werte gelten auch in anderen Playlists mit demselben Titel.` : "Nichts geändert.", saved ? "ok" : "info");
+}
+
+// ---------------- Gig-Export ----------------
+async function actGigExport(tracks, name) {
+  const list = tracks.filter((t) => t.type === "track" || t.local);
+  if (!list.length) return alertBox("Keine Titel", "Es sind keine Titel geladen.");
+  const owned = list.filter((t) => t.owned);
+  const missing = list.filter((t) => !t.owned);
+  const base = safeFileName(name);
+  const shopRow = (t) => { const l = shopLinks(t); return `<li><span>${esc(t.artist)} – ${esc(t.name)}</span> <span class="shop-links"><a href="${l.beatport}" target="_blank" rel="noopener">Beatport</a> <a href="${l.bandcamp}" target="_blank" rel="noopener">Bandcamp</a> <a href="${l.traxsource}" target="_blank" rel="noopener">Traxsource</a></span></li>`; };
+  const libInfo = S.lib
+    ? `<div class="chips" style="margin:6px 0 10px"><span class="chip">${owned.length} von ${list.length} als Datei vorhanden</span>${missing.length ? `<span class="chip warn">${missing.length} fehlen</span>` : ""}</div>
+       <p class="muted small">Abgleich mit „${esc(S.lib.filename)}“ vom ${fmtDate(S.lib.ts)} (${S.lib.entries.length} Titel). <label class="link-btn file-btn">Neu laden<input type="file" id="gigLib" accept=".xml,text/xml,application/xml" hidden></label></p>`
+    : `<p class="muted small">Lade deine rekordbox-Sammlung, dann zeigt setlane, welche Titel du schon als Datei hast, und baut daraus eine Playlist für USB und CDJ. In rekordbox: <b>Datei › Sammlung im xml-Format exportieren</b>. Die Datei bleibt auf diesem Gerät.</p>
+       <label class="btn small file-btn">rekordbox-Sammlung laden (XML)<input type="file" id="gigLib" accept=".xml,text/xml,application/xml" hidden></label>`;
+  const buttons = [{ label: "Schließen", value: null }, { label: "Kaufliste (CSV)", value: "csv" }];
+  if (owned.length) buttons.push({ label: "M3U", value: "m3u" }, { label: "rekordbox-Playlist (XML)", value: "xml", kind: "primary" });
+  const r = await modal({
+    title: "Gig-Export",
+    html: `<p>„${esc(name)}“ · ${list.length} Titel in Set-Reihenfolge</p>${libInfo}
+      ${missing.length ? `<p class="label" style="margin-top:12px">${S.lib ? "Fehlt noch · Kaufliste" : "Kaufliste"}</p><ol class="shop">${missing.map(shopRow).join("")}</ol>` : `<p class="muted small">Alle Titel sind als Datei vorhanden.</p>`}
+      <p class="muted small">Die Links öffnen die Suche im jeweiligen Shop. Spotify-Titel selbst lassen sich nicht als Datei exportieren.</p>`,
+    buttons,
+    onOpen: (root) => {
+      root.querySelector("#gigLib").addEventListener("change", async (e) => {
+        const f = e.target.files[0];
+        if (!f) return;
+        root.remove();
+        await withBusy(() => loadLibraryFile(f));
+        actGigExport(tracks, name);
+      });
+    },
+  });
+  if (r === "csv") {
+    const head = ["Position", "Kuenstler", "Titel", "ISRC", "BPM", "Camelot", "Status", "Beatport", "Bandcamp", "Traxsource"];
+    const rows = list.map((t, i) => { const l = shopLinks(t); return [i + 1, t.artist, t.name, t.isrc, t.bpm ?? "", t.camelot ?? "", t.owned ? "vorhanden" : S.lib ? "fehlt" : "", l.beatport, l.bandcamp, l.traxsource]; });
+    await saveFile(`${base}_kaufliste.csv`, "text/csv;charset=utf-8", "\uFEFF" + [head, ...rows].map((x) => x.map(csvCell).join(";")).join("\r\n"));
+  } else if (r === "m3u") {
+    await saveFile(`${base}.m3u8`, "audio/x-mpegurl", buildM3u(owned.map((t) => t.owned)));
+  } else if (r === "xml") {
+    await saveFile(`${base}_rekordbox.xml`, "application/xml", buildRekordboxXml(`setlane – ${name}`, owned.map((t) => t.owned), CONFIG.APP_VERSION));
+  }
+  if (r) status(r === "xml" ? `rekordbox-Playlist mit ${owned.length} Titeln erstellt. Import in rekordbox: Einstellungen › Erweitert › rekordbox xml, dann links unter „rekordbox xml“.` : "Export erstellt.", "ok");
 }
 
 // ---------------- Ansicht ----------------
@@ -228,15 +410,16 @@ function rowHtml(t, i) {
   const badges =
     (t.explicit ? `<span class="badge e">E</span>` : "") +
     (t.local ? `<span class="badge">lokal</span>` : "") +
+    (t.owned ? `<span class="badge ok" title="In deiner rekordbox-Sammlung als Datei vorhanden">Datei</span>` : "") +
     (t.type === "episode" ? `<span class="badge">Podcast</span>` : "") +
     (!t.playable && !t.local ? `<span class="badge w" title="In deinem Land nicht abspielbar">nicht verfügbar</span>` : "");
-  const bpm = t.bpm != null ? (t.bpmSource === "version" ? `<span title="BPM einer anderen Fassung desselben Titels">≈${t.bpm}</span>` : t.bpm) : t.bpmState === "pending" ? `<span class="bpm-pending">…</span>` : "–";
+  const bpm = t.bpm != null ? (t.bpmSource === "version" ? `<span title="BPM einer anderen Fassung desselben Titels">≈${t.bpm}</span>` : t.bpmSource === "manual" || t.bpmSource === "rekordbox" ? `<span class="bpm-own" title="${SRC_TEXT[t.bpmSource]}">${t.bpm}</span>` : t.bpm) : t.bpmState === "pending" ? `<span class="bpm-pending">…</span>` : "–";
   const cls = [S.sel.has(t) ? "sel" : "", S.dups.has(t) ? "dup" : "", !t.playable && !t.local ? "na" : ""].join(" ");
   return `<tr data-i="${i}" class="${cls}">
     <td class="c-num">${i + 1}</td>
     <td><div class="t-name">${esc(t.name)}${badges}</div><div class="t-artist">${esc(t.artist)}</div></td>
     <td class="c-bpm">${bpm}</td>
-    <td class="c-key">${t.camelot ? `<span class="key" style="--h:${camelotHue(t.camelot)}" title="${esc(keyName(t.key, t.mode))}">${t.camelot}</span>` : `<span class="muted">–</span>`}</td>
+    <td class="c-key">${t.camelot ? `<span class="key" style="--h:${camelotHue(t.camelot)}" title="${esc(keyName(t.key, t.mode) || camelotLabel(t.camelot))}">${t.camelot}</span>` : `<span class="muted">–</span>`}</td>
     <td class="c-energy">${t.energy != null ? `<span class="energy" title="Energie ${Math.round(t.energy * 100)} %"><span style="width:${Math.round(t.energy * 100)}%"></span></span>` : ""}</td>
     <td class="c-year">${t.year ?? "–"}</td><td class="c-dur">${fmtDuration(t.durationMs)}</td></tr>`;
 }
@@ -265,7 +448,7 @@ function updateUi() {
   const has = !!S.pl;
   $$(".needs-edit").forEach((b) => (b.disabled = !has || !S.canEdit));
   $("#btnSaveOrder").disabled = !has || !S.canEdit || !orderChanged();
-  for (const id of ["#btnClone", "#btnOpen", "#btnExport", "#btnUnfollow", "#btnViewAsPlaylist", "#btnDuplicates"]) $(id).disabled = !has;
+  for (const id of ["#btnClone", "#btnOpen", "#btnExport", "#btnUnfollow", "#btnViewAsPlaylist", "#btnDuplicates", "#btnGig"]) $(id).disabled = !has;
   $$("[data-sort]").forEach((b) => b.classList.toggle("active", b.dataset.sort === S.sortKey));
   if (has) {
     const owner = isOwnerOf(S.pl) ? "eigene Playlist" : S.pl.collaborative ? "kollaborativ" : `von ${S.pl.ownerName} – nur lesen`;
@@ -279,6 +462,7 @@ function updateUi() {
   $("#selCount").textContent = `${n} ausgewählt`;
   $("#selUp").disabled = $("#selDown").disabled = !S.canEdit || n !== 1;
   $("#selRemove").disabled = !S.canEdit || n === 0;
+  $("#selEdit").disabled = n !== 1;
 }
 
 function renderHead() {
@@ -297,6 +481,8 @@ function renderHead() {
   if (keyKnown) chips.push(`Tonart ${keyKnown}/${S.original.length}`);
   let html = chips.map((c) => `<span class="chip">${esc(c)}</span>`).join("");
   if (orderChanged()) html += `<span class="chip warn">Reihenfolge nicht gespeichert</span>`;
+  const miss = S.original.some((t) => t.bpmState === "pending") ? 0 : S.original.filter(isMissing).length;
+  if (miss) html += `<button type="button" class="chip act" id="chipFill">${miss} Titel ergänzen</button>`;
   $("#plChips").innerHTML = html;
 
   // BPM-Verlauf der aktuellen Ansicht, auf max. 48 Balken verdichtet
@@ -368,7 +554,7 @@ async function enrich() {
     rbDone++;
     if (f) {
       if (f.bpm != null && t.bpm == null) { t.bpm = f.bpm; t.bpmSource = "reccobeats"; t.bpmState = "done"; }
-      t.key = f.key; t.mode = f.mode; t.camelot = toCamelot(f.key, f.mode);
+      if (!t.keyLocked) { t.key = f.key; t.mode = f.mode; t.camelot = toCamelot(f.key, f.mode); t.keySource = "reccobeats"; }
       t.energy = f.energy; t.danceability = f.danceability;
     }
     refreshRow(t);
@@ -689,7 +875,10 @@ async function showSettings() {
     html: `<label class="muted small" for="setTheme">Theme</label><select id="setTheme">${Object.entries(THEMES).map(([k, v]) => `<option value="${k}"${k === currentTheme() ? " selected" : ""}>${v}</option>`).join("")}</select>
       <label class="muted small">Spotify Client-ID</label><input id="setClientId" value="${esc(auth.getClientId())}" />
       <p class="muted small">Redirect URI für das Spotify Dashboard (exakt so eintragen):<br><code>${esc(auth.getRedirectUri())}</code></p>
-      <p class="muted small">BPM-Cache: ${metaCount} Einträge</p>
+      <p class="muted small">BPM-Cache: ${metaCount} Einträge · eigene Werte: ${S.overrides.size} Titel (bleiben beim Leeren erhalten)</p>
+      <p class="muted small">rekordbox-Sammlung: ${S.lib ? `${S.lib.entries.length} Titel aus „${esc(S.lib.filename)}“, ${fmtDate(S.lib.ts)}` : "nicht geladen"}</p>
+      <div class="row wrap"><label class="btn small file-btn">rekordbox-XML laden<input type="file" id="setLib" accept=".xml,text/xml,application/xml" hidden></label>
+      ${S.lib ? `<button class="btn small" id="setLibClear">Sammlung entfernen</button>` : ""}</div>
       <div class="row wrap"><button class="btn small" id="setClearCache">BPM-Cache leeren</button>
       <button class="btn small danger" id="setLogout">Abmelden</button></div>
       <p class="muted small">Version ${CONFIG.APP_VERSION} · Daten: ReccoBeats, Deezer · <a href="https://setlane.machbar-digital.de/datenschutz" target="_blank" rel="noopener">Datenschutz</a> · <a href="https://machbar-digital.de/impressum" target="_blank" rel="noopener">Impressum</a></p>`,
@@ -701,6 +890,9 @@ async function showSettings() {
       root.querySelector("#setTheme").onchange = (e) => setTheme(e.target.value);
       root.querySelector("#setClearCache").onclick = async () => { await store.clearMeta(); status("BPM-Cache geleert.", "ok"); root.remove(); };
       root.querySelector("#setLogout").onclick = () => { auth.logout(); root.remove(); location.reload(); };
+      root.querySelector("#setLib").addEventListener("change", async (e) => { const f = e.target.files[0]; if (!f) return; root.remove(); await withBusy(() => loadLibraryFile(f)); });
+      const lc = root.querySelector("#setLibClear");
+      if (lc) lc.onclick = async () => { await store.clearLibrary(); S.lib = null; S.original.forEach((t) => { if (t.bpmSource === "rekordbox") { t.bpm = null; t.bpmState = "error"; } if (t.keySource === "rekordbox") { t.camelot = null; t.keyLocked = false; } }); matchLibrary(); applyFilter(); root.remove(); status("rekordbox-Sammlung entfernt.", "ok"); };
     },
   });
 }
@@ -729,6 +921,9 @@ function renderSetForm() {
     S.original.map((t, i) => (t.bpm != null ? `<option value="${i}">${esc(t.artist)} – ${esc(t.name)} · ${t.bpm} BPM${t.camelot ? " · " + t.camelot : ""}</option>` : "")).join("");
   if (prev && sel.querySelector(`option[value="${prev}"]`)) sel.value = prev;
   $("#setBuild").textContent = known < S.original.length ? `Set bauen (${known} von ${S.original.length} Titeln mit BPM)` : "Set bauen";
+  const miss = S.original.filter(isMissing).length;
+  $("#setFill").hidden = !miss;
+  $("#setFill").textContent = `${miss} Titel ohne BPM oder Tonart ergänzen`;
   $$("[data-shape]").forEach((b) => b.classList.toggle("active", b.dataset.shape === S.setShape));
   $("#setShapeHint").textContent = SHAPE_HINT[S.setShape];
 }
@@ -759,9 +954,9 @@ function actBuildSet() {
   $("#setChips").innerHTML = chips.map((c, i) => `<span class="chip${i === 0 ? "" : c.includes("hart") ? " warn" : ""}">${esc(c)}</span>`).join("");
   $("#setBody").innerHTML = r.order.map((t, i) => `<tr>
     <td class="c-num">${i + 1}</td>
-    <td><div class="t-name">${esc(t.name)}</div><div class="t-artist">${esc(t.artist)}</div></td>
+    <td><div class="t-name">${esc(t.name)}${t.owned ? `<span class="badge ok">Datei</span>` : ""}</div><div class="t-artist">${esc(t.artist)}</div></td>
     <td class="c-bpm">${t.bpm ?? "–"}</td>
-    <td class="c-key">${t.camelot ? `<span class="key" style="--h:${camelotHue(t.camelot)}" title="${esc(keyName(t.key, t.mode))}">${t.camelot}</span>` : `<span class="muted">–</span>`}</td>
+    <td class="c-key">${t.camelot ? `<span class="key" style="--h:${camelotHue(t.camelot)}" title="${esc(keyName(t.key, t.mode) || camelotLabel(t.camelot))}">${t.camelot}</span>` : `<span class="muted">–</span>`}</td>
     <td class="c-trans">${transCell(r.order[i - 1], t, maxJump)}</td></tr>`).join("");
   $("#setResult").hidden = false;
   $("#setResult").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
@@ -813,6 +1008,11 @@ function wire() {
   $("#setBuild").onclick = actBuildSet;
   $("#setApply").onclick = actApplySet;
   $("#setAsPlaylist").onclick = () => actSetAsPlaylist().catch(handleError);
+  $("#setGig").onclick = () => S.setResult && actGigExport(S.setResult.order, `${S.pl.name} (Set)`).catch(handleError);
+  $("#setFill").onclick = () => actFillMissing().catch(handleError);
+  $("#btnGig").onclick = () => S.pl && actGigExport(S.view, S.pl.name).catch(handleError);
+  $("#selEdit").onclick = () => actEditSelected().catch(handleError);
+  $("#plChips").addEventListener("click", (e) => { if (e.target.closest("#chipFill")) actFillMissing().catch(handleError); });
   $("#plSearch").addEventListener("input", renderSidebar);
   $("#plList").addEventListener("click", (e) => {
     const b = e.target.closest(".pl-item");
@@ -883,6 +1083,7 @@ async function boot() {
 
   showApp();
   await withBusy(async () => {
+    try { S.overrides = await store.getAllOverrides(); S.lib = await store.loadLibrary(); } catch (e) { console.warn("Lokale Daten nicht lesbar", e); }
     S.user = await sp.me();
     const nm = S.user.display_name || S.user.id;
     $("#userName").textContent = nm.slice(0, 1).toUpperCase();
