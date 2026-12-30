@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Crowdcue – Playlists nach Tempo und Tonart</title>
+  <meta name="description" content="Crowdcue sortiert deine Spotify-Playlists nach BPM und Camelot-Tonart, findet Duplikate und importiert Listen aus Text, CSV oder Deezer. Jetzt auf die Beta-Warteliste." />
+  <meta name="theme-color" content="#000000" />
+  <meta property="og:title" content="Crowdcue – Playlists nach Tempo und Tonart" />
+  <meta property="og:description" content="BPM, Tonart, Duplikate, Import. Für DJs, Event-Gastro und alle, die gute Übergänge mögen." />
+  <meta property="og:image" content="img/app-desktop.webp" />
+  <link rel="icon" type="image/png" href="../icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="../icons/apple-touch-icon.png" />
+  <link rel="stylesheet" href="../fonts/fonts.css" />
+  <style>
+    :root { --bg:#000; --surface:#0E0E0E; --surface2:#1C1C1C; --line:#333; --text:#fff; --muted:#BDBDBD; --accent:#5AA9FF; --on-accent:#000;
+      --display:"Space Grotesk",Inter,system-ui,sans-serif; --mono:"JetBrains Mono",ui-monospace,monospace; }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+    body { margin:0; background:var(--bg); color:var(--text); font:16px/1.6 Inter,system-ui,-apple-system,"Segoe UI",sans-serif; -webkit-font-smoothing:antialiased; }
+    a { color: inherit; }
+    img { max-width:100%; height:auto; display:block; }
+    h1,h2,h3 { font-family:var(--display); letter-spacing:-0.03em; line-height:1.05; margin:0; }
+    .wrap { max-width:1160px; margin:0 auto; padding:0 24px; }
+    .eyebrow { font-size:13px; font-weight:600; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); margin:0 0 14px; }
+    .muted { color:var(--muted); }
+    .btn { display:inline-flex; align-items:center; gap:8px; min-height:48px; padding:12px 22px; border-radius:12px; border:1px solid var(--line); background:transparent; color:var(--text); font:inherit; font-weight:600; text-decoration:none; cursor:pointer; }
+    .btn:hover { background:var(--surface2); }
+    .btn.primary { background:var(--accent); color:var(--on-accent); border-color:transparent; }
+    .btn.primary:hover { filter:brightness(1.08); background:var(--accent); }
+    .btn:focus-visible, a:focus-visible, summary:focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
+
+    header { position:sticky; top:0; z-index:10; background:rgba(0,0,0,.88); backdrop-filter:blur(10px); border-bottom:1px solid var(--line); }
+    .nav { display:flex; align-items:center; gap:28px; height:68px; }
+    .brand { display:flex; align-items:center; gap:10px; text-decoration:none; font-family:var(--display); font-weight:700; font-size:21px; letter-spacing:-.02em; }
+    .nav nav { display:flex; gap:24px; margin-left:auto; }
+    .nav nav a { text-decoration:none; color:var(--muted); font-size:15px; }
+    .nav nav a:hover { color:var(--text); }
+    .nav .btn { min-height:40px; padding:8px 16px; }
+
+    .hero { padding-top:88px; padding-bottom:40px; }
+    .hero h1 { font-size:clamp(44px,7.4vw,96px); max-width:14ch; }
+    .hero h1 em { font-style:normal; color:var(--accent); }
+    .hero p.lead { font-size:clamp(18px,2vw,21px); color:var(--muted); max-width:56ch; margin:26px 0 34px; }
+    .cta-row { display:flex; flex-wrap:wrap; gap:12px; align-items:center; }
+    .cta-note { font-size:14px; color:var(--muted); margin-top:14px; }
+    .keys { display:flex; flex-wrap:wrap; gap:8px; margin:56px 0 18px; }
+    .key { font-family:var(--mono); font-size:13px; padding:5px 10px; border-radius:8px; background:hsl(var(--h) 50% 18%); color:hsl(var(--h) 85% 74%); }
+    .shot { border:1px solid var(--line); border-radius:20px; overflow:hidden; background:var(--surface); }
+    .shot-wrap { position:relative; }
+    .shot-mobile { position:absolute; right:-12px; bottom:-40px; width:min(26%,250px); border:1px solid var(--line); border-radius:28px; overflow:hidden; box-shadow:0 24px 60px rgba(0,0,0,.6); }
+
+    section { padding:110px 0; border-top:1px solid var(--line); }
+    section h2 { font-size:clamp(34px,4.6vw,58px); max-width:18ch; }
+    .sub { color:var(--muted); font-size:18px; max-width:60ch; margin:18px 0 0; }
+
+    .grid { display:grid; grid-template-columns:repeat(3,1fr); gap:1px; background:var(--line); border:1px solid var(--line); border-radius:20px; overflow:hidden; margin-top:56px; }
+    .cell { background:var(--bg); padding:32px 28px; }
+    .cell .num { font-family:var(--mono); font-size:13px; color:var(--accent); }
+    .cell h3 { font-size:23px; margin:14px 0 10px; }
+    .cell p { margin:0; color:var(--muted); }
+
+    .who { display:grid; grid-template-columns:repeat(3,1fr); gap:20px; margin-top:56px; }
+    .who article { border:1px solid var(--line); border-radius:20px; padding:30px; background:var(--surface); }
+    .who h3 { font-size:26px; margin-bottom:12px; }
+    .who ul { margin:16px 0 0; padding:0; list-style:none; }
+    .who li { padding:9px 0; border-top:1px solid var(--line); color:var(--muted); }
+
+    .split { display:grid; grid-template-columns:1.05fr 1fr; gap:56px; align-items:center; }
+    .roadmap { list-style:none; margin:32px 0 0; padding:0; }
+    .roadmap li { display:flex; gap:16px; padding:16px 0; border-top:1px solid var(--line); }
+    .roadmap .tag { flex:none; width:88px; font-family:var(--mono); font-size:12px; padding-top:3px; color:var(--muted); }
+    .roadmap .tag.now { color:var(--accent); }
+
+    .beta { background:var(--surface); border:1px solid var(--line); border-radius:24px; padding:clamp(28px,5vw,56px); display:grid; grid-template-columns:1fr 1fr; gap:48px; }
+    .beta h2 { max-width:12ch; }
+    .facts { list-style:none; margin:28px 0 0; padding:0; }
+    .facts li { padding:12px 0; border-top:1px solid var(--line); color:var(--muted); }
+    .facts b { color:var(--text); font-weight:600; }
+    .formbox { background:var(--bg); border:1px solid var(--line); border-radius:18px; padding:28px; min-height:320px; display:flex; flex-direction:column; justify-content:center; }
+    .formbox iframe { width:100%; border:0; min-height:560px; }
+    .formbox small { color:var(--muted); display:block; margin-top:14px; line-height:1.5; }
+
+    .privacy { display:grid; grid-template-columns:repeat(3,1fr); gap:20px; margin-top:48px; }
+    .privacy div { border-top:2px solid var(--accent); padding-top:18px; }
+    .privacy h3 { font-size:20px; margin-bottom:8px; }
+    .privacy p { margin:0; color:var(--muted); }
+
+    details { border-top:1px solid var(--line); padding:22px 0; }
+    details:last-of-type { border-bottom:1px solid var(--line); }
+    summary { cursor:pointer; font-family:var(--display); font-size:21px; font-weight:500; list-style:none; display:flex; justify-content:space-between; gap:20px; }
+    summary::after { content:"+"; color:var(--accent); font-family:var(--mono); }
+    details[open] summary::after { content:"–"; }
+    details p { color:var(--muted); margin:14px 0 0; max-width:70ch; }
+    .faq { margin-top:40px; }
+
+    footer { border-top:1px solid var(--line); padding:40px 0 56px; color:var(--muted); font-size:14px; }
+    footer .row { display:flex; flex-wrap:wrap; gap:16px 28px; align-items:center; }
+    footer a { color:var(--muted); }
+    footer a:hover { color:var(--text); }
+    footer .spacer { flex:1; }
+
+    @media (max-width: 900px) {
+      .nav nav { display:none; }
+      .nav .btn { margin-left:auto; }
+      .hero { padding-top:56px; }
+      .grid, .who, .privacy { grid-template-columns:1fr; }
+      .split, .beta { grid-template-columns:1fr; gap:32px; }
+      .shot-mobile { display:none; }
+      .hero-shot { max-width:320px; margin:0 auto; border-radius:28px; }
+      section { padding:76px 0; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap nav">
+      <a class="brand" href="#top" aria-label="Crowdcue">
+        <svg width="30" height="30" viewBox="0 0 28 28" aria-hidden="true"><rect width="28" height="28" rx="8" fill="#5AA9FF"/><path d="M8 18V10M12 20V8M16 17v-6M20 15v-2" stroke="#000" stroke-width="2.4" stroke-linecap="round"/></svg>
+        crowdcue
+      </a>
+      <nav aria-label="Seitennavigation">
+        <a href="#funktionen">Funktionen</a>
+        <a href="#fuer-wen">Für wen</a>
+        <a href="#beta">Beta</a>
+        <a href="#faq">FAQ</a>
+      </nav>
+      <a class="btn primary" href="#beta">Auf die Warteliste</a>
+    </div>
+  </header>
+
+  <main id="top">
+    <div class="wrap hero">
+      <p class="eyebrow">Geschlossene Beta · kostenlos</p>
+      <h1>Playlists, die sich wie ein <em>Set</em> anfühlen.</h1>
+      <p class="lead">Crowdcue liest Tempo und Tonart deiner Spotify-Playlists aus und sortiert sie so, dass die Übergänge passen. Dazu Duplikate finden, Listen importieren und vor jeder Änderung ein Backup. Direkt im Browser.</p>
+      <div class="cta-row">
+        <a class="btn primary" href="#beta">Platz in der Beta sichern</a>
+        <a class="btn" href="#funktionen">Was es kann</a>
+      </div>
+      <p class="cta-note">Schon freigeschaltet? <a href="../">Zur App</a></p>
+
+      <div class="keys" aria-label="Beispiel: Tonarten im Camelot-System">
+        <span class="key" style="--h:180">2A</span><span class="key" style="--h:210">3A</span><span class="key" style="--h:240">4A</span><span class="key" style="--h:270">5A</span><span class="key" style="--h:300">6A</span><span class="key" style="--h:330">7A</span><span class="key" style="--h:0">8A</span><span class="key" style="--h:30">9A</span><span class="key" style="--h:60">10A</span><span class="key" style="--h:90">11A</span><span class="key" style="--h:120">12A</span><span class="key" style="--h:150">1A</span>
+      </div>
+      <div class="shot-wrap">
+        <div class="shot hero-shot"><picture><source media="(max-width: 900px)" srcset="img/app-mobile.webp" /><img src="img/app-desktop.webp" width="2560" height="1600" alt="Crowdcue-Bibliothek: Playlist „Friday Warm-up“ nach BPM sortiert, mit Tonart-Chips, Energie-Balken und BPM-Verlauf" fetchpriority="high" /></picture></div>
+        <div class="shot-mobile"><img src="img/app-mobile.webp" width="780" height="1688" alt="Crowdcue auf dem Smartphone" loading="lazy" /></div>
+      </div>
+    </div>
+
+    <section id="funktionen">
+      <div class="wrap">
+        <p class="eyebrow">Funktionen</p>
+        <h2>Weniger Klicken, bessere Übergänge.</h2>
+        <p class="sub">Spotify zeigt dir weder BPM noch Tonart. Crowdcue schon, und sortiert danach in einem Klick.</p>
+        <div class="grid">
+          <div class="cell"><span class="num">01</span><h3>BPM und Tonart</h3><p>Für jeden Titel automatisch, im Camelot-System (8A, 9B …). Dazu ein Energie-Wert und der BPM-Verlauf der ganzen Liste.</p></div>
+          <div class="cell"><span class="num">02</span><h3>Sortieren, das hält</h3><p>Nach Tempo, Tonart, Energie, Jahr oder gemischt ohne zwei Titel vom selben Act hintereinander. Die Reihenfolge landet auf Wunsch direkt in Spotify.</p></div>
+          <div class="cell"><span class="num">03</span><h3>Duplikate finden</h3><p>Auch wenn derselbe Song als Single, Album-Version oder Remaster doppelt drin ist.</p></div>
+          <div class="cell"><span class="num">04</span><h3>Listen importieren</h3><p>Aus Text, CSV oder einer Deezer-Playlist. Unsichere Treffer prüfst du vorher selbst, nichts wird blind übernommen.</p></div>
+          <div class="cell"><span class="num">05</span><h3>Backup vor jeder Änderung</h3><p>Sortiert, geleert oder gelöscht? Jede Fassung lässt sich als neue Playlist wiederherstellen.</p></div>
+          <div class="cell"><span class="num">06</span><h3>Vier Looks</h3><p>Kontrast für dunkle Booths, Studio für Tageslicht, dazu Midnight und Vinyl. Läuft am Laptop und am Handy.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="fuer-wen">
+      <div class="wrap">
+        <p class="eyebrow">Für wen</p>
+        <h2>Gebaut für drei Situationen.</h2>
+        <div class="who">
+          <article>
+            <h3>DJs</h3>
+            <p class="muted">Vorbereitung ohne Tabellen.</p>
+            <ul><li>Warm-up bis Peak nach BPM aufbauen</li><li>Harmonische Nachbarn per Camelot finden</li><li>Request-Listen schnell aufräumen</li></ul>
+          </article>
+          <article>
+            <h3>Event-Gastro</h3>
+            <p class="muted">Musik, die zum Abend passt.</p>
+            <ul><li>Empfang, Dinner und Aftershow getrennt planen</li><li>Energie-Kurve statt Zufallsmix</li><li>Doppelte Titel vor dem Event raus</li></ul>
+          </article>
+          <article>
+            <h3>Privat</h3>
+            <p class="muted">Für die Party und den Roadtrip.</p>
+            <ul><li>Alte Listen aus Text oder CSV übernehmen</li><li>Mischen ohne Wiederholungen</li><li>Eine Playlist klonen und neu ordnen</li></ul>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <div class="wrap split">
+        <div class="shot"><img src="img/app-studio.webp" width="2560" height="1600" alt="Crowdcue im hellen Theme Studio" loading="lazy" /></div>
+        <div>
+          <p class="eyebrow">Was als Nächstes kommt</p>
+          <h2>Ehrlich gesagt: das ist erst der Anfang.</h2>
+          <ul class="roadmap">
+            <li><span class="tag now">jetzt</span><span>Spotify: Bibliothek, BPM, Tonart, Sortieren, Import, Backups</span></li>
+            <li><span class="tag">als Nächstes</span><span>DJ-Set-Planer mit Übergangs-Vorschlägen</span></li>
+            <li><span class="tag">danach</span><span>Party-Modus: Gäste wünschen sich Titel per QR-Code</span></li>
+            <li><span class="tag">geplant</span><span>YouTube Music und SoundCloud, Playlists zwischen Diensten übertragen</span></li>
+          </ul>
+          <p class="muted" style="margin-top:20px">Was du in der Beta vermisst, entscheidet mit, was zuerst kommt.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="beta">
+      <div class="wrap">
+        <div class="beta">
+          <div>
+            <p class="eyebrow">Beta-Warteliste</p>
+            <h2>Plätze werden einzeln freigeschaltet.</h2>
+            <ul class="facts">
+              <li><b>Kostenlos</b> während der Beta.</li>
+              <li><b>Wenige Plätze</b>, weil Spotify neue Apps nur mit einer kleinen Zahl freigeschalteter Konten starten lässt. Wir rücken nach, sobald Platz frei wird.</li>
+              <li><b>Spotify Premium</b> nötig, wenn du Titel direkt aus Crowdcue abspielen willst. Sortieren und Import gehen auch ohne.</li>
+              <li><b>Keine Werbung</b>, keine Weitergabe deiner Adresse.</li>
+            </ul>
+          </div>
+          <div class="formbox" id="formbox">
+            <h3 style="font-size:26px;margin-bottom:12px">Eintragen dauert 30 Sekunden.</h3>
+            <p class="muted" style="margin:0 0 22px">Das Formular kommt von Tally. Es wird erst geladen, wenn du auf den Button tippst.</p>
+            <div class="cta-row">
+              <button class="btn primary" id="loadForm" type="button">Formular öffnen</button>
+              <a class="btn" id="formLink" href="https://tally.so/r/0VLoYZ" target="_blank" rel="noopener">In neuem Tab</a>
+            </div>
+            <small>Mit dem Öffnen wird eine Verbindung zu Tally (Tally BV, Belgien) aufgebaut. Mehr dazu in der <a href="datenschutz.html">Datenschutzerklärung</a>.</small>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <div class="wrap">
+        <p class="eyebrow">Datenschutz</p>
+        <h2>Deine Playlists bleiben bei dir.</h2>
+        <div class="privacy">
+          <div><h3>Kein eigener Server</h3><p>Crowdcue läuft komplett in deinem Browser. Wir sehen weder deine Playlists noch deinen Hörverlauf.</p></div>
+          <div><h3>Kein Passwort bei uns</h3><p>Die Anmeldung läuft direkt über Spotify. Crowdcue bekommt nur die Rechte, die du dort bestätigst.</p></div>
+          <div><h3>Lokal gespeichert</h3><p>BPM-Daten und Backups liegen auf deinem Gerät. Abmelden oder Browserdaten löschen entfernt alles.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="faq">
+      <div class="wrap">
+        <p class="eyebrow">FAQ</p>
+        <h2>Häufige Fragen</h2>
+        <div class="faq">
+          <details><summary>Woher kommen BPM und Tonart?</summary><p>Spotify gibt diese Werte für neue Apps nicht mehr heraus. Crowdcue fragt sie bei ReccoBeats ab und nutzt Deezer als Ersatzquelle. Bei rund 9 von 10 Titeln klappt das. Fehlt ein Wert, bleibt das Feld leer, statt zu raten.</p></details>
+          <details><summary>Funktioniert das mit fremden Playlists?</summary><p>Lesen kann Crowdcue nur eigene und kollaborative Playlists, das schreibt Spotify so vor. Fremde Listen kopierst du in der Spotify-App einmal in eine eigene Playlist, danach geht alles.</p></details>
+          <details><summary>Kann Crowdcue etwas kaputt machen?</summary><p>Vor jeder Änderung an einer Playlist legt Crowdcue ein Backup an. Das Speichern einer neuen Reihenfolge passiert nur, wenn du es auslöst.</p></details>
+          <details><summary>Brauche ich eine App aus dem Store?</summary><p>Nein. Crowdcue ist eine Web-App. Am Handy kannst du sie über „Zum Startbildschirm hinzufügen“ wie eine App ablegen.</p></details>
+          <details><summary>Was kostet Crowdcue später?</summary><p>Die Beta ist kostenlos. Ob und was es danach kostet, steht noch nicht fest. Beta-Nutzer erfahren es zuerst und vor jeder Änderung.</p></details>
+          <details><summary>Wer steckt dahinter?</summary><p>Crowdcue ist ein Produkt von machbar digital, einem kleinen Studio für digitale Werkzeuge aus der Rhein-Neckar-Region. Entstanden aus der Praxis in der Event-Gastronomie.</p></details>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap row">
+      <span>© 2026 Crowdcue · ein Produkt von <a href="https://machbar-digital.de">machbar digital</a></span>
+      <span class="spacer"></span>
+      <a href="https://machbar-digital.de/impressum">Impressum</a>
+      <a href="datenschutz.html">Datenschutz</a>
+      <a href="../">Zur App</a>
+    </div>
+    <div class="wrap" style="margin-top:14px;font-size:12px">Spotify ist eine Marke der Spotify AB. Crowdcue ist kein Produkt von Spotify und wird von Spotify nicht unterstützt.</div>
+  </footer>
+
+  <script>
+    // UTM-Parameter an Tally weiterreichen; Formular erst nach Klick laden (keine Verbindung zu Tally vorher)
+    (function () {
+      var keep = ["utm_source", "utm_medium", "utm_campaign"], q = new URLSearchParams(location.search), out = new URLSearchParams();
+      keep.forEach(function (k) { if (q.get(k)) out.set(k, q.get(k)); });
+      var extra = out.toString();
+      var link = document.getElementById("formLink");
+      if (extra) link.href += "?" + extra;
+      document.getElementById("loadForm").addEventListener("click", function () {
+        var p = new URLSearchParams(out); p.set("hideTitle", "1"); p.set("alignLeft", "1");
+        var box = document.getElementById("formbox");
+        box.innerHTML = '<iframe title="Crowdcue Beta-Warteliste" src="https://tally.so/embed/0VLoYZ?' + p.toString() + '"></iframe><small>Probleme mit dem Formular? <a href="' + link.href + '" target="_blank" rel="noopener">In neuem Tab öffnen</a>.</small>';
+      });
+    })();
+  </script>
+</body>
+</html>

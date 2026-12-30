@@ -691,7 +691,7 @@ async function showSettings() {
       <p class="muted small">BPM-Cache: ${metaCount} Einträge</p>
       <div class="row wrap"><button class="btn small" id="setClearCache">BPM-Cache leeren</button>
       <button class="btn small danger" id="setLogout">Abmelden</button></div>
-      <p class="muted small">Version ${CONFIG.APP_VERSION} · Daten: ReccoBeats, Deezer</p>`,
+      <p class="muted small">Version ${CONFIG.APP_VERSION} · Daten: ReccoBeats, Deezer · <a href="landing/datenschutz.html" target="_blank" rel="noopener">Datenschutz</a> · <a href="https://machbar-digital.de/impressum" target="_blank" rel="noopener">Impressum</a></p>`,
     buttons: [
       { label: "Abbrechen", value: null },
       { label: "Speichern", kind: "primary", value: (root) => { auth.setClientId(root.querySelector("#setClientId").value); return true; } },
