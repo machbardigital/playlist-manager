@@ -20,6 +20,7 @@ export const S = {
   sel: new Set(),    // ausgewählte Track-Objekte
   dups: new Set(),
   sortKey: null,
+  tab: "manage",
   sortAsc: {},
   enrichGen: 0,
   rowOf: new Map(),
@@ -57,8 +58,11 @@ function showLogin() {
   $("#viewApp").hidden = true;
   $("#selBar").hidden = true;
   $("#btnBackups").hidden = true;
+  $(".bottom-nav").hidden = true;
+  $$(".topbar .tabs").forEach((n) => (n.hidden = true));
   $("#viewLogin").hidden = false;
   $("#userName").textContent = "";
+  $("#userName").hidden = true;
   $("#loginRedirect").textContent = auth.getRedirectUri();
 }
 
@@ -66,7 +70,23 @@ function showApp() {
   $("#viewLogin").hidden = true;
   $("#viewApp").hidden = false;
   $("#btnBackups").hidden = false;
+  $(".bottom-nav").hidden = false;
+  $$(".topbar .tabs").forEach((n) => (n.hidden = false));
 }
+
+// ---------------- Themes ----------------
+const THEMES = { kontrast: "Kontrast", midnight: "Midnight", studio: "Studio", vinyl: "Vinyl" };
+const THEME_COLOR = { kontrast: "#000000", midnight: "#0B0D12", studio: "#F5F6F8", vinyl: "#16110D" };
+function currentTheme() { const t = document.documentElement.dataset.theme; return THEMES[t] ? t : "kontrast"; }
+function setTheme(t) {
+  if (!THEMES[t]) t = "kontrast";
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("cc_theme", t); } catch {}
+  const m = document.querySelector('meta[name="theme-color"]');
+  if (m) m.content = THEME_COLOR[t];
+  $$("[data-theme-btn]").forEach((b) => { b.classList.toggle("on", b.dataset.themeBtn === t); b.setAttribute("aria-pressed", String(b.dataset.themeBtn === t)); });
+}
+function camelotHue(c) { const n = parseInt(c, 10); return Number.isFinite(n) ? ((n - 1) * 30 + 150) % 360 : 0; }
 
 const isOwnerOf = (p) => !!(S.user && p && p.ownerId === S.user.id);
 const canEditPl = (p) => isOwnerOf(p) || !!(p && p.collaborative);
@@ -97,6 +117,19 @@ function renderPlaylistSelect(selectId) {
     (own.length ? `<optgroup label="Eigene & kollaborative">${own.map(opt).join("")}</optgroup>` : "") +
     (other.length ? `<optgroup label="Gespeichert (nur lesbar, falls Spotify es erlaubt)">${other.map(opt).join("")}</optgroup>` : "");
   if (selectId) sel.value = selectId;
+  renderSidebar();
+}
+
+function renderSidebar() {
+  const q = normalize($("#plSearch").value || "");
+  const match = (p) => !q || normalize(p.name).includes(q);
+  const item = (p) => `<button class="pl-item${S.pl && S.pl.id === p.id ? " on" : ""}" data-id="${esc(p.id)}" title="${esc(plLabel(p))}"><span class="n">${esc(p.name)}</span><span class="c">${p.total ?? ""}</span></button>`;
+  const own = S.playlists.filter((p) => canEditPl(p) && match(p));
+  const other = S.playlists.filter((p) => !canEditPl(p) && match(p));
+  $("#plList").innerHTML =
+    (own.length ? `<p class="label pl-group">Eigene</p>${own.map(item).join("")}` : "") +
+    (other.length ? `<p class="label pl-group">Gespeichert · nur lesen</p>${other.map(item).join("")}` : "") +
+    (!own.length && !other.length ? `<p class="muted small" style="padding:8px">Keine Treffer.</p>` : "");
 }
 
 function hasUnsavedOrder() {
@@ -106,7 +139,7 @@ function hasUnsavedOrder() {
 async function openPlaylist(id) {
   if (hasUnsavedOrder()) {
     const ok = await confirmBox("Ungespeicherte Sortierung", "Die neue Reihenfolge wurde noch nicht in Spotify gespeichert. Verwerfen?", "Verwerfen", "danger");
-    if (!ok) { $("#selPlaylist").value = S.pl ? S.pl.id : ""; return; }
+    if (!ok) { $("#selPlaylist").value = S.pl ? S.pl.id : ""; renderHead(); return; }
   }
   await withBusy(() => loadTracks(id));
 }
@@ -201,7 +234,10 @@ function rowHtml(t, i) {
   return `<tr data-i="${i}" class="${cls}">
     <td class="c-num">${i + 1}</td>
     <td><div class="t-name">${esc(t.name)}${badges}</div><div class="t-artist">${esc(t.artist)}</div></td>
-    <td class="c-bpm">${bpm}</td><td class="c-key" title="${esc(keyName(t.key, t.mode))}">${t.camelot ?? "–"}</td><td class="c-year">${t.year ?? "–"}</td><td class="c-dur">${fmtDuration(t.durationMs)}</td></tr>`;
+    <td class="c-bpm">${bpm}</td>
+    <td class="c-key">${t.camelot ? `<span class="key" style="--h:${camelotHue(t.camelot)}" title="${esc(keyName(t.key, t.mode))}">${t.camelot}</span>` : `<span class="muted">–</span>`}</td>
+    <td class="c-energy">${t.energy != null ? `<span class="energy" title="Energie ${Math.round(t.energy * 100)} %"><span style="width:${Math.round(t.energy * 100)}%"></span></span>` : ""}</td>
+    <td class="c-year">${t.year ?? "–"}</td><td class="c-dur">${fmtDuration(t.durationMs)}</td></tr>`;
 }
 
 function renderTable() {
@@ -210,7 +246,7 @@ function renderTable() {
   S.rowOf = new Map();
   [...tb.children].forEach((tr, i) => S.rowOf.set(S.view[i], tr));
   $("#emptyHint").hidden = S.view.length > 0;
-  $("#emptyHint").textContent = S.pl ? (S.ordered.length ? "Keine Titel passen zum Filter." : "Keine Titel.") : "Wähle oben eine Playlist.";
+  $("#emptyHint").textContent = S.pl ? (S.ordered.length ? "Keine Titel passen zum Filter." : "Keine Titel.") : "Wähle eine Playlist.";
 }
 
 function refreshRow(t) {
@@ -232,17 +268,48 @@ function updateUi() {
   $$("[data-sort]").forEach((b) => b.classList.toggle("active", b.dataset.sort === S.sortKey));
   if (has) {
     const owner = isOwnerOf(S.pl) ? "eigene Playlist" : S.pl.collaborative ? "kollaborativ" : `von ${S.pl.ownerName} – nur lesen`;
-    const bpmKnown = S.original.filter((t) => t.bpm != null).length;
-    const keyKnown = S.original.filter((t) => t.camelot).length;
-    $("#plInfo").textContent = `${S.original.length} Titel · ${owner} · BPM: ${bpmKnown}/${S.original.length} · Tonart: ${keyKnown}/${S.original.length}` + (orderChanged() ? " · ⚠ Reihenfolge geändert (nicht gespeichert)" : "");
+    $("#plInfo").textContent = S.canEdit ? "" : `${owner}: Sortieren und Filtern geht, Speichern nicht.`;
   } else $("#plInfo").textContent = "";
+  renderHead();
 
   const n = S.sel.size;
-  $("#selBar").hidden = n === 0;
+  $("#selBar").hidden = n === 0 || S.tab !== "manage";
   document.body.classList.toggle("has-selbar", n > 0);
   $("#selCount").textContent = `${n} ausgewählt`;
   $("#selUp").disabled = $("#selDown").disabled = !S.canEdit || n !== 1;
   $("#selRemove").disabled = !S.canEdit || n === 0;
+}
+
+function renderHead() {
+  const has = !!S.pl;
+  $("#plTitle").textContent = has ? S.pl.name : "Wähle eine Playlist";
+  $("#plEyebrow").textContent = has ? (isOwnerOf(S.pl) ? "Eigene Playlist" : S.pl.collaborative ? "Kollaborative Playlist" : `Von ${S.pl.ownerName} · nur lesen`) : "Bibliothek";
+  $$(".pl-item").forEach((b) => b.classList.toggle("on", has && b.dataset.id === S.pl.id));
+  if (!has || !S.original.length) { $("#plChips").innerHTML = ""; $("#curveCard").hidden = true; return; }
+  const bpms = S.original.map((t) => t.bpm).filter((x) => x != null);
+  const totalMs = S.original.reduce((a, t) => a + (t.durationMs || 0), 0);
+  const h = Math.floor(totalMs / 3600000), m = Math.round((totalMs % 3600000) / 60000);
+  const chips = [`${S.original.length} Titel`, h ? `${h} Std ${m} Min` : `${m} Min`];
+  if (bpms.length) chips.push(`Ø ${Math.round(bpms.reduce((a, b) => a + b, 0) / bpms.length)} BPM`);
+  if (bpms.length < S.original.length) chips.push(`BPM ${bpms.length}/${S.original.length}`);
+  const keyKnown = S.original.filter((t) => t.camelot).length;
+  if (keyKnown) chips.push(`Tonart ${keyKnown}/${S.original.length}`);
+  let html = chips.map((c) => `<span class="chip">${esc(c)}</span>`).join("");
+  if (orderChanged()) html += `<span class="chip warn">Reihenfolge nicht gespeichert</span>`;
+  $("#plChips").innerHTML = html;
+
+  // BPM-Verlauf der aktuellen Ansicht, auf max. 48 Balken verdichtet
+  const seq = S.view.map((t) => t.bpm).filter((x) => x != null);
+  if (seq.length < 3) { $("#curveCard").hidden = true; return; }
+  const lo = Math.min(...seq), hi = Math.max(...seq);
+  const N = Math.min(48, seq.length), bars = [];
+  for (let i = 0; i < N; i++) {
+    const part = seq.slice(Math.floor((i * seq.length) / N), Math.floor(((i + 1) * seq.length) / N));
+    bars.push(part.reduce((a, b) => a + b, 0) / part.length);
+  }
+  $("#bpmCurve").innerHTML = bars.map((b) => `<span style="height:${hi === lo ? 50 : Math.round(15 + ((b - lo) / (hi - lo)) * 85)}%"></span>`).join("");
+  $("#curveRange").textContent = `${Math.round(lo)}–${Math.round(hi)} BPM`;
+  $("#curveCard").hidden = false;
 }
 
 // ---------------- Sortieren ----------------
@@ -481,7 +548,7 @@ async function actClone(useView = false) {
   const name = await promptBox(useView ? "Ansicht als neue Playlist" : "Playlist klonen", `Name der neuen Playlist (${tracks.length} Titel):`, useView ? `${S.pl.name} (Auswahl)` : `${S.pl.name} (Kopie)`);
   if (!name) return;
   await withBusy(async () => {
-    const r = await createFromTracks(name, tracks, `Erstellt mit Playlist Manager aus „${S.pl.name}“.`);
+    const r = await createFromTracks(name, tracks, `Erstellt mit Crowdcue aus „${S.pl.name}“.`);
     await loadPlaylists(r.pl.id);
     await loadTracks(r.pl.id);
     status(`„${name}“ mit ${r.count} Titeln erstellt${r.skipped ? ` (${r.skipped} lokale übersprungen)` : ""}.`, "ok");
@@ -495,7 +562,7 @@ async function actEmpty() {
     await sp.replaceAll(S.pl.id, []);
     await loadTracks(S.pl.id);
     await loadPlaylists(S.pl.id);
-    status("Playlist geleert. Wiederherstellen über 🗂 Backups.", "ok");
+    status("Playlist geleert. Wiederherstellen über Backups (oben rechts).", "ok");
   });
 }
 
@@ -561,7 +628,7 @@ async function showBackups() {
         <button class="btn small danger" data-act="del" data-id="${b.id}">Löschen</button></div></div>`).join("")
     : `<p class="muted">Noch keine Backups. Sie entstehen automatisch vor jeder Änderung (Sortieren, Entfernen, Leeren, Löschen).</p>`;
   const result = await modal({
-    title: "🗂 Backups (nur auf diesem Gerät)",
+    title: "Backups (nur auf diesem Gerät)",
     html: `<p class="muted small">Gespeichert im Browser dieses Geräts. Für dauerhafte Sicherung zusätzlich als JSON herunterladen.</p>${html}
       <div class="row"><label class="btn small file-btn">⬆ JSON-Backup importieren<input type="file" id="bkImport" accept=".json,application/json" hidden></label></div>`,
     buttons: [{ label: "Schließen", value: null }],
@@ -617,18 +684,20 @@ async function restoreAsNew(name, items, ts = Date.now()) {
 async function showSettings() {
   const metaCount = await store.countMeta().catch(() => 0);
   await modal({
-    title: "⚙ Einstellungen",
-    html: `<label class="muted small">Spotify Client-ID</label><input id="setClientId" value="${esc(auth.getClientId())}" />
+    title: "Einstellungen",
+    html: `<label class="muted small" for="setTheme">Theme</label><select id="setTheme">${Object.entries(THEMES).map(([k, v]) => `<option value="${k}"${k === currentTheme() ? " selected" : ""}>${v}</option>`).join("")}</select>
+      <label class="muted small">Spotify Client-ID</label><input id="setClientId" value="${esc(auth.getClientId())}" />
       <p class="muted small">Redirect URI für das Spotify Dashboard (exakt so eintragen):<br><code>${esc(auth.getRedirectUri())}</code></p>
       <p class="muted small">BPM-Cache: ${metaCount} Einträge</p>
       <div class="row wrap"><button class="btn small" id="setClearCache">BPM-Cache leeren</button>
       <button class="btn small danger" id="setLogout">Abmelden</button></div>
-      <p class="muted small">Version ${CONFIG.APP_VERSION} · BPM-Daten: Deezer API</p>`,
+      <p class="muted small">Version ${CONFIG.APP_VERSION} · Daten: ReccoBeats, Deezer</p>`,
     buttons: [
       { label: "Abbrechen", value: null },
       { label: "Speichern", kind: "primary", value: (root) => { auth.setClientId(root.querySelector("#setClientId").value); return true; } },
     ],
     onOpen: (root) => {
+      root.querySelector("#setTheme").onchange = (e) => setTheme(e.target.value);
       root.querySelector("#setClearCache").onclick = async () => { await store.clearMeta(); status("BPM-Cache geleert.", "ok"); root.remove(); };
       root.querySelector("#setLogout").onclick = () => { auth.logout(); root.remove(); location.reload(); };
     },
@@ -641,12 +710,21 @@ function wire() {
   $("#btnSettings").onclick = showSettings;
   $("#btnBackups").onclick = showBackups;
 
-  $$(".tab").forEach((b) => (b.onclick = () => {
-    $$(".tab").forEach((x) => x.classList.toggle("active", x === b));
-    $("#tabManage").hidden = b.dataset.tab !== "manage";
-    $("#tabImport").hidden = b.dataset.tab !== "import";
-    $("#selBar").hidden = b.dataset.tab !== "manage" || S.sel.size === 0;
+  $$(".tab[data-tab]").forEach((b) => (b.onclick = () => {
+    S.tab = b.dataset.tab;
+    $$(".tab[data-tab]").forEach((x) => x.classList.toggle("active", x.dataset.tab === S.tab));
+    $("#tabManage").hidden = S.tab !== "manage";
+    $("#tabImport").hidden = S.tab !== "import";
+    $("#selBar").hidden = S.tab !== "manage" || S.sel.size === 0;
+    document.body.classList.toggle("has-selbar", S.tab === "manage" && S.sel.size > 0);
+    window.scrollTo(0, 0);
   }));
+  $$("[data-theme-btn]").forEach((b) => (b.onclick = () => setTheme(b.dataset.themeBtn)));
+  $("#plSearch").addEventListener("input", renderSidebar);
+  $("#plList").addEventListener("click", (e) => {
+    const b = e.target.closest(".pl-item");
+    if (b && (!S.pl || S.pl.id !== b.dataset.id)) { $("#selPlaylist").value = b.dataset.id; openPlaylist(b.dataset.id); }
+  });
 
   $("#selPlaylist").onchange = (e) => openPlaylist(e.target.value);
   $("#btnReloadPlaylists").onclick = () => withBusy(() => loadPlaylists(S.pl && S.pl.id));
@@ -697,6 +775,7 @@ function wire() {
 
 async function boot() {
   if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
+  setTheme(currentTheme());
   wire();
   initImport({ S, withBusy, loadPlaylists, handleError, isOwnerOf, canEditPl });
   $("#loginRedirect").textContent = auth.getRedirectUri();
@@ -712,7 +791,10 @@ async function boot() {
   showApp();
   await withBusy(async () => {
     S.user = await sp.me();
-    $("#userName").textContent = S.user.display_name || S.user.id;
+    const nm = S.user.display_name || S.user.id;
+    $("#userName").textContent = nm.slice(0, 1).toUpperCase();
+    $("#userName").title = nm;
+    $("#userName").hidden = false;
     await loadPlaylists();
   });
 }

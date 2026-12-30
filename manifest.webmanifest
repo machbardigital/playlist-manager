@@ -1,12 +1,12 @@
 {
-  "name": "Playlist Manager",
-  "short_name": "Playlists",
-  "description": "Spotify-Playlists verwalten, sortieren (BPM/Jahr) und importieren",
+  "name": "Crowdcue",
+  "short_name": "Crowdcue",
+  "description": "Playlists nach BPM und Tonart ordnen, importieren und verwalten",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#121212",
-  "theme_color": "#121212",
+  "background_color": "#000000",
+  "theme_color": "#000000",
   "lang": "de",
   "icons": [
     { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },

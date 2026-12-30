@@ -1,4 +1,4 @@
-# Playlist Manager v1.0
+# Crowdcue (vormals Playlist Manager) v2.0
 
 Web-App (PWA) zum Verwalten, Sortieren und Importieren von Spotify-Playlists. Läuft direkt im Browser (PC und iPhone) und kommt ohne Server aus. Gehostet wird sie über GitHub Pages.
 Nachfolger des Python-Tools „Spotify Universal Playlist Manager & Importer“.
@@ -24,11 +24,11 @@ Nachfolger des Python-Tools „Spotify Universal Playlist Manager & Importer“.
 
 ## Einrichtung (einmalig)
 1. **Spotify Dashboard** (https://developer.spotify.com/dashboard) → App → **Settings**:
-   - Unter *Redirect URIs* `https://migueltejado-hash.github.io/playlist-manager/` eintragen (mit Schrägstrich am Ende) → **Save**
+   - Unter *Redirect URIs* `https://machbardigital.github.io/playlist-manager/` eintragen (mit Schrägstrich am Ende) → **Save**
    - Unter *User Management* alle Spotify-Konten eintragen, die die App nutzen sollen
    - Ein Client Secret wird nicht benötigt. Das alte Secret war öffentlich sichtbar, deshalb **Rotate client secret** ausführen.
 2. **GitHub**: Repo `playlist-manager` → **Add file → Upload files** → den *Inhalt* des ZIP hineinziehen. `index.html` muss im Root liegen, die Ordner `js/`, `icons/`, `tests/` und die Datei `.nojekyll` mit hochladen. Dann **Commit changes**.
-3. **Settings → Pages → Source: Deploy from a branch → `main` / `/ (root)` → Save**. Nach 1–2 Minuten ist die App unter https://migueltejado-hash.github.io/playlist-manager/ erreichbar.
+3. **Settings → Pages → Source: Deploy from a branch → `main` / `/ (root)` → Save**. Nach 1–2 Minuten ist die App unter https://machbardigital.github.io/playlist-manager/ erreichbar.
 4. **iPhone**: in Safari öffnen → Teilen → **Zum Home-Bildschirm**. Danach nur noch diese App benutzen, auch für den Login.
 
 ## Updates
