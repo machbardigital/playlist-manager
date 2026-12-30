@@ -276,3 +276,4 @@ ol.shop li { padding: 5px 0; border-bottom: 1px solid var(--line, rgba(127,127,1
 .shop-links { display: inline-flex; gap: 10px; flex-wrap: wrap; margin-left: 4px; }
 .shop-links a { color: var(--accent); font-size: 12px; }
 .link-btn { color: var(--accent); cursor: pointer; text-decoration: underline; }
+.bpm-est { color: var(--muted); }

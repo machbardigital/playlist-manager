@@ -60,7 +60,7 @@ export async function dzGet(path) {
   throw new DeezerError("Deezer: Abfragelimit überschritten");
 }
 
-async function searchCandidates(track) {
+export async function searchCandidates(track) {
   const title = cleanTitle(track.name);
   const artist = (track.artists && track.artists[0]) || track.artist || "";
   const queries = [`artist:"${artist}" track:"${title}"`, `${artist} ${title}`];

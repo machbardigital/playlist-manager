@@ -32,7 +32,7 @@
     <ul>
       <li>setlane hat keinen eigenen Server und keine Nutzerdatenbank. Die App läuft in deinem Browser.</li>
       <li>Die Website setzt keine Cookies, nutzt kein Tracking und lädt Schriften lokal.</li>
-      <li>Daten an Dritte gehen nur dort, wo es für die Funktion nötig ist: an Spotify, an die BPM-Quellen ReccoBeats und Deezer und, wenn du dich einträgst, an Tally.</li>
+      <li>Daten an Dritte gehen nur dort, wo es für die Funktion nötig ist: an Spotify, an die BPM-Quellen ReccoBeats, Deezer und Apple und, wenn du dich einträgst, an Tally.</li>
     </ul>
 
     <h2>3. Hosting (GitHub Pages)</h2>
@@ -45,6 +45,7 @@
     <h2>5. Die App setlane</h2>
     <p><b>Anmeldung über Spotify.</b> Du meldest dich direkt bei Spotify an (Spotify AB, Schweden). setlane erhält danach ein Zugangs-Token mit den Rechten, die du bestätigst: Playlists lesen und ändern, Bibliothek lesen und ändern, Wiedergabe steuern. Das Token wird nur im Speicher deines Browsers abgelegt (localStorage), nicht bei uns. Alle Abfragen gehen direkt von deinem Browser an Spotify.</p>
     <p><b>BPM und Tonart.</b> Für fehlende Werte fragt dein Browser bei ReccoBeats (api.reccobeats.com) die Spotify-IDs der Titel ab und, falls dort nichts gefunden wird, bei Deezer (Deezer SA, Frankreich) die ISRC-Nummer oder Titel und Interpret. Personenbezogen ist dabei nur deine IP-Adresse, die technisch bei jeder Anfrage übertragen wird. Deine Playlists oder dein Konto werden nicht übermittelt.</p>
+    <p><b>Tempo aus Hörproben.</b> Findet keine Quelle ein Tempo, lädt die App die öffentliche 30-Sekunden-Hörprobe des Titels von Deezer oder, falls es dort keine gibt, über die Suchschnittstelle von Apple (Apple Inc., USA; itunes.apple.com) und berechnet das Tempo direkt in deinem Browser. An Apple gehen dabei nur Interpret und Titel sowie technisch deine IP-Adresse. Gespeichert wird nur der berechnete Wert. Die Funktion lässt sich in den Einstellungen der App abschalten. Für die Übermittlung in die USA stützt sich die Verarbeitung auf das EU-US Data Privacy Framework, soweit Apple danach zertifiziert ist.</p>
     <p><b>Lokal gespeichert.</b> Gefundene BPM- und Tonart-Werte, von dir nachgetragene Werte, eine von dir geladene rekordbox-Sammlung (XML) sowie Backups deiner Playlists speichert die App in deinem Browser (IndexedDB). Die rekordbox-Datei wird nur auf deinem Gerät gelesen und nicht übertragen. Das dient dazu, dass sie nicht jedes Mal neu geladen werden müssen und du Änderungen rückgängig machen kannst. Die Theme-Auswahl liegt im localStorage. Abmelden entfernt das Token, die übrigen Daten löschst du in den Einstellungen der App oder über die Browserdaten.</p>
     <p>Rechtsgrundlage ist die Bereitstellung der von dir genutzten Funktionen (Art. 6 Abs. 1 lit. b DSGVO). Für Daten auf deinem Gerät gilt § 25 Abs. 2 Nr. 2 TDDDG: Sie sind für den von dir gewünschten Dienst unbedingt erforderlich.</p>
 

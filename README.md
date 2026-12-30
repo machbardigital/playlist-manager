@@ -1,4 +1,4 @@
-# setlane (vormals Crowdcue bzw. Playlist Manager) v2.3
+# setlane (vormals Crowdcue bzw. Playlist Manager) v2.4
 
 Web-App (PWA) zum Verwalten, Sortieren und Importieren von Spotify-Playlists. Läuft direkt im Browser (PC und iPhone) und kommt ohne Server aus. Gehostet wird sie über GitHub Pages.
 Nachfolger des Python-Tools „Spotify Universal Playlist Manager & Importer“.
@@ -50,3 +50,8 @@ Geänderte Dateien hochladen und dabei gleiche Namen überschreiben. Der Service
 - **rekordbox-Abgleich:** rekordbox-XML (Datei › Sammlung im xml-Format exportieren) laden; Abgleich über Kerntitel + gemeinsames Interpreten-Wort (`js/library.js`). Übernimmt rekordbox-BPM/Tonart, markiert vorhandene Dateien.
 - **Gig-Export:** Kaufliste (Beatport/Bandcamp/Traxsource, CSV mit ISRC), M3U und rekordbox-Playlist-XML nur mit vorhandenen Dateien.
 - Tests: `node tests/library.test.mjs`
+
+## Neu in v2.4: Tempo aus Hörproben
+
+- Fehlt das Tempo nach ReccoBeats und Deezer, lädt `js/analysis.js` die 30-Sekunden-Hörprobe (Deezer über ISRC/Suche, sonst Apple iTunes Search API) und schätzt das Tempo im Browser mit `web-audio-beat-detector` (MIT, gebündelt in `vendor/beat-detector.js`, Bereich 85–175 BPM). Anzeige mit „≈“, Quelle `analysis`, Cache `an:<id>` in IndexedDB. Abschaltbar in den Einstellungen.
+- Tonart wird bewusst nicht aus Hörproben geschätzt (im Test unzuverlässig; Essentia.js wäre zudem AGPL).

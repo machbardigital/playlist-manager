@@ -8,6 +8,7 @@ import { buildSet, rateTransition, bpmGap, keyCost } from "./setplan.js";
 import { findDuplicates, planReorder, planRemoval, spreadShuffle, normalize } from "./match.js";
 import { $, $$, esc, fmtDuration, fmtDate, status, progress, modal, alertBox, confirmBox, promptBox, saveFile, safeFileName } from "./ui.js";
 import { initImport, refreshImportTargets } from "./importer.js";
+import { estimateBpm, analysisEnabled, setAnalysisEnabled } from "./analysis.js";
 import { parseRekordboxXml, matchAll, isFile, shopLinks, buildRekordboxXml, buildM3u, tapBpm, CAMELOT_KEYS, camelotLabel } from "./library.js";
 
 // ---------------- Zustand ----------------
@@ -233,7 +234,7 @@ function keyOptions(cur) {
   return `<option value="">unbekannt</option>` + CAMELOT_KEYS.map(([c, k]) => `<option value="${c}"${c === cur ? " selected" : ""}>${c} · ${k}</option>`).join("");
 }
 
-const SRC_TEXT = { manual: "von Hand", rekordbox: "aus rekordbox", reccobeats: "ReccoBeats", deezer: "Deezer", version: "andere Fassung (Deezer)" };
+const SRC_TEXT = { analysis: "geschätzt aus der Hörprobe", manual: "von Hand", rekordbox: "aus rekordbox", reccobeats: "ReccoBeats", deezer: "Deezer", version: "andere Fassung (Deezer)" };
 
 // Dialog zum Nachtragen. queue: { pos, total } für den Durchlauf durch fehlende Werte.
 function editValues(t, queue = null) {
@@ -413,7 +414,7 @@ function rowHtml(t, i) {
     (t.owned ? `<span class="badge ok" title="In deiner rekordbox-Sammlung als Datei vorhanden">Datei</span>` : "") +
     (t.type === "episode" ? `<span class="badge">Podcast</span>` : "") +
     (!t.playable && !t.local ? `<span class="badge w" title="In deinem Land nicht abspielbar">nicht verfügbar</span>` : "");
-  const bpm = t.bpm != null ? (t.bpmSource === "version" ? `<span title="BPM einer anderen Fassung desselben Titels">≈${t.bpm}</span>` : t.bpmSource === "manual" || t.bpmSource === "rekordbox" ? `<span class="bpm-own" title="${SRC_TEXT[t.bpmSource]}">${t.bpm}</span>` : t.bpm) : t.bpmState === "pending" ? `<span class="bpm-pending">…</span>` : "–";
+  const bpm = t.bpm != null ? (t.bpmSource === "version" ? `<span title="BPM einer anderen Fassung desselben Titels">≈${t.bpm}</span>` : t.bpmSource === "analysis" ? `<span class="bpm-est" title="geschätzt aus der 30-Sekunden-Hörprobe">≈${t.bpm}</span>` : t.bpmSource === "manual" || t.bpmSource === "rekordbox" ? `<span class="bpm-own" title="${SRC_TEXT[t.bpmSource]}">${t.bpm}</span>` : t.bpm) : t.bpmState === "pending" ? `<span class="bpm-pending">…</span>` : "–";
   const cls = [S.sel.has(t) ? "sel" : "", S.dups.has(t) ? "dup" : "", !t.playable && !t.local ? "na" : ""].join(" ");
   return `<tr data-i="${i}" class="${cls}">
     <td class="c-num">${i + 1}</td>
@@ -587,10 +588,32 @@ async function enrich() {
     }
   }
   if (gen !== S.enrichGen) return;
+
+  // 3) Was dann noch fehlt: Tempo aus der 30-Sekunden-Hörprobe schätzen (im Browser)
+  const todo3 = analysisEnabled() ? S.original.filter((t) => t.bpm == null && t.id && !t.local && t.type === "track") : [];
+  let an = 0, anFound = 0;
+  for (const t of todo3) {
+    if (gen !== S.enrichGen) return;
+    t.bpmState = "pending"; refreshRow(t);
+    try {
+      const r = await estimateBpm(t);
+      if (r.bpm != null && t.bpm == null) { t.bpm = r.bpm; t.bpmSource = "analysis"; anFound++; }
+    } catch (e) { errors++; console.warn("Hörprobe", e); }
+    t.bpmState = "done";
+    if (gen !== S.enrichGen) return;
+    an++;
+    refreshRow(t);
+    status(`Schätze Tempo aus Hörproben ${an}/${todo3.length}…`, "info");
+    progress(an, todo3.length);
+    if (an % 5 === 0) updateUi();
+  }
+  if (gen !== S.enrichGen) return;
   progress(0, null);
   updateUi();
+  if (todo3.length) status(`Tempo aus Hörproben: ${anFound} von ${todo3.length} Titeln geschätzt (mit ≈ markiert).`, "ok");
   cand.forEach((t) => { if (t.bpmState === "pending") { t.bpmState = "done"; refreshRow(t); } });
-  if (cand.length && (Date.now() - t0 > 1500 || errors)) {
+  if (todo3.length) { /* Status steht schon */ }
+  else if (cand.length && (Date.now() - t0 > 1500 || errors)) {
     status(errors ? `BPM fertig – ${errors} Abfragen fehlgeschlagen (werden beim nächsten Laden erneut versucht).` : "BPM-Analyse fertig.", errors ? "err" : "ok");
   }
   else if (cand.length) status(`${S.original.length} Titel geladen${S.canEdit ? "" : " (nur lesen)"}.`, "ok");
@@ -875,6 +898,7 @@ async function showSettings() {
     html: `<label class="muted small" for="setTheme">Theme</label><select id="setTheme">${Object.entries(THEMES).map(([k, v]) => `<option value="${k}"${k === currentTheme() ? " selected" : ""}>${v}</option>`).join("")}</select>
       <label class="muted small">Spotify Client-ID</label><input id="setClientId" value="${esc(auth.getClientId())}" />
       <p class="muted small">Redirect URI für das Spotify Dashboard (exakt so eintragen):<br><code>${esc(auth.getRedirectUri())}</code></p>
+      <label class="row" style="gap:8px;margin:8px 0"><input type="checkbox" id="setAnalysis" ${analysisEnabled() ? "checked" : ""}/> Fehlendes Tempo aus Hörproben schätzen (Deezer bzw. Apple, Analyse im Browser)</label>
       <p class="muted small">BPM-Cache: ${metaCount} Einträge · eigene Werte: ${S.overrides.size} Titel (bleiben beim Leeren erhalten)</p>
       <p class="muted small">rekordbox-Sammlung: ${S.lib ? `${S.lib.entries.length} Titel aus „${esc(S.lib.filename)}“, ${fmtDate(S.lib.ts)}` : "nicht geladen"}</p>
       <div class="row wrap"><label class="btn small file-btn">rekordbox-XML laden<input type="file" id="setLib" accept=".xml,text/xml,application/xml" hidden></label>
@@ -890,6 +914,7 @@ async function showSettings() {
       root.querySelector("#setTheme").onchange = (e) => setTheme(e.target.value);
       root.querySelector("#setClearCache").onclick = async () => { await store.clearMeta(); status("BPM-Cache geleert.", "ok"); root.remove(); };
       root.querySelector("#setLogout").onclick = () => { auth.logout(); root.remove(); location.reload(); };
+      root.querySelector("#setAnalysis").onchange = (e) => setAnalysisEnabled(e.target.checked);
       root.querySelector("#setLib").addEventListener("change", async (e) => { const f = e.target.files[0]; if (!f) return; root.remove(); await withBusy(() => loadLibraryFile(f)); });
       const lc = root.querySelector("#setLibClear");
       if (lc) lc.onclick = async () => { await store.clearLibrary(); S.lib = null; S.original.forEach((t) => { if (t.bpmSource === "rekordbox") { t.bpm = null; t.bpmState = "error"; } if (t.keySource === "rekordbox") { t.camelot = null; t.keyLocked = false; } }); matchLibrary(); applyFilter(); root.remove(); status("rekordbox-Sammlung entfernt.", "ok"); };
