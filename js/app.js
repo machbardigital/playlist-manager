@@ -712,6 +712,7 @@ const SHAPE_HINT = {
   steady: "Bleibt im mittleren Tempo und reiht harmonisch passende Titel aneinander, gut für Dinner oder Lounge.",
 };
 const TRANS_TEXT = { good: "passt", ok: "geht", hard: "harter Wechsel", unknown: "unbekannt" };
+const TRANS_SYM = { good: "✓", ok: "≈", hard: "!", unknown: "?" };
 S.setShape = "rising";
 
 function renderSetForm() {
@@ -733,13 +734,13 @@ function renderSetForm() {
 }
 
 function transCell(a, b, maxJump) {
-  if (!a) return `<span class="trans unknown" title="Erster Titel"><span>Start</span></span>`;
+  if (!a) return `<span class="trans unknown" title="Erster Titel"><b aria-hidden="true">▸</b><span>Start</span></span>`;
   const r = rateTransition(a, b, maxJump);
   const g = bpmGap(a.bpm, b.bpm);
   const k = keyCost(a.camelot, b.camelot);
   const keyTxt = !a.camelot || !b.camelot ? "Tonart unbekannt" : k === 0 ? "gleiche Tonart" : k === 1 ? "Nachbar-Tonart" : k === 2.5 ? "Energiesprung (+2)" : "Tonarten passen nicht";
   const tip = `${keyTxt}${g != null ? `, ${Math.round(g)} BPM Unterschied` : ""}`;
-  return `<span class="trans ${r}" title="${esc(tip)}"><i></i><span>${TRANS_TEXT[r]}</span></span>`;
+  return `<span class="trans ${r}" title="${esc(tip)}" aria-label="${TRANS_TEXT[r]}: ${esc(tip)}"><b aria-hidden="true">${TRANS_SYM[r]}</b><span>${TRANS_TEXT[r]}</span></span>`;
 }
 
 function actBuildSet() {
