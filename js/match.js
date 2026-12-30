@@ -21,11 +21,14 @@ export function normalize(s) {
 // "Song - 2011 Remaster", "Song - Remastered 2009", "Song (feat. X)", "Song - Radio Edit"
 const VERSION_WORDS =
   "remaster(?:ed)?|version|edit|mix|live|mono|stereo|single|radio|demo|bonus|deluxe|anniversary|re-?recorded|acoustic|instrumental|original|extended|club|dub|vip";
-const DASH_SUFFIX_RE = new RegExp(`\\s+[-–—]\\s+(?:[^-–—]*\\b(?:${VERSION_WORDS})\\b[^-–—]*)$`, "i");
+// " - " mit Leerzeichen trennt den Zusatz; Bindestriche in Wörtern ("E-Werk") gehören dazu
+const DASH_SUFFIX_RE = new RegExp(`\\s+[-–—]\\s+(?:(?!\\s[-–—]\\s).)*\\b(?:${VERSION_WORDS})\\b(?:(?!\\s[-–—]\\s).)*$`, "i");
+// Kennungen von Radiosendungen und Labels: [ASOT 353], (WYM137), **ASOT Radio Classic**
+const TAG_RE = /\s*\[[^\]]*\]|\s*\*\*[^*]+\*\*|\s*\((?:[A-Z]{2,6}\s?\d{2,4}|throwback|mixed)\)/gi;
 const BRACKET_RE = new RegExp(`\\s*[(\\[][^)\\]]*\\b(?:feat\\.?|ft\\.?|with|${VERSION_WORDS})\\b[^)\\]]*[)\\]]`, "gi");
 
 export function cleanTitle(title) {
-  const t = (title || "").replace(BRACKET_RE, "").replace(DASH_SUFFIX_RE, "").trim();
+  const t = (title || "").replace(TAG_RE, "").replace(BRACKET_RE, "").replace(DASH_SUFFIX_RE, "").replace(/\s{2,}/g, " ").trim();
   return t || (title || "").trim();
 }
 

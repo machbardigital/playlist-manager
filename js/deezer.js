@@ -82,6 +82,27 @@ async function searchCandidates(track) {
   return [];
 }
 
+// Hochzählen, wenn die Suche besser wird: alte "nicht gefunden" werden dann neu versucht
+const META_VERSION = 2;
+const REMIX_RE = /\b(remix|rmx|bootleg|rework|re-edit|flip|vip|dub)\b/i;
+
+async function otherVersionBpm(track) {
+  const core = cleanTitle(track.name);
+  const artist = (track.artists && track.artists[0]) || track.artist || "";
+  const r = await dzGet(`/search?q=${encodeURIComponent(`artist:"${artist}" track:"${core}"`)}&limit=15`);
+  const cands = ((r && r.data) || []).filter((d) =>
+    !REMIX_RE.test(d.title || "") &&
+    similarity(normalize(artist), normalize((d.artist && d.artist.name) || "")) >= 0.8 &&
+    normalize(cleanTitle(d.title || "")) === normalize(core)
+  );
+  for (const c of cands.slice(0, 6)) {
+    const d = await dzGet(`/track/${c.id}`);
+    const v = d ? Number(d.bpm) || 0 : 0;
+    if (v > 0) return Math.round(v);
+  }
+  return null;
+}
+
 function metaKey(track) {
   return track.id ? "sp:" + track.id : "q:" + normalize(track.artist) + "|" + normalize(track.name);
 }
@@ -93,6 +114,7 @@ export async function getBpm(track) {
   const cached = await getMeta(key);
   if (cached) {
     const stale =
+      cached.bpm == null && (cached.v || 1) < META_VERSION ||
       cached.bpm == null &&
       Date.now() - (cached.ts || 0) > CONFIG.META_NOTFOUND_RETRY_DAYS * 86400000;
     if (!stale) return cached;
@@ -119,7 +141,15 @@ export async function getBpm(track) {
     }
   }
 
-  const result = { bpm, source, ts: Date.now() };
+  // 3) Deezer hat für viele Fassungen kein BPM (0). Radio-, Extended- und Remaster-Fassung
+  //    desselben Titels haben praktisch immer dasselbe Tempo -> andere Fassung nehmen.
+  //    Nicht bei Remixen: die haben oft ein anderes Tempo.
+  if (bpm == null && !REMIX_RE.test(track.name)) {
+    const v = await otherVersionBpm(track);
+    if (v) { bpm = v; source = "version"; }
+  }
+
+  const result = { bpm, source, ts: Date.now(), v: META_VERSION };
   await setMeta(key, result); // nur bei Erfolg oder sauberem "nicht gefunden" – Fehler werfen vorher
   return result;
 }

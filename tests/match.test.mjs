@@ -15,6 +15,10 @@ test("cleanTitle entfernt Versionszusätze", () => {
   assert.equal(cleanTitle("99 Luftballons"), "99 Luftballons");
   assert.equal(cleanTitle("21 Guns"), "21 Guns");
   assert.equal(cleanTitle("Part 2 - The Return"), "Part 2 - The Return");
+  assert.equal(cleanTitle("For An Angel - PvD's E-Werk Club Mix"), "For An Angel");
+  assert.equal(cleanTitle("Walhalla [ASOT 353] **ASOT Radio Classic** - Original Mix"), "Walhalla");
+  assert.equal(cleanTitle("Liquid Skies (Throwback) (WYM137) - Original Mix"), "Liquid Skies");
+  assert.equal(cleanTitle("Greece 2000 (Mixed)"), "Greece 2000");
 });
 
 test("parseImportText: Text mit Nummern und Spotify-Links", () => {

@@ -82,7 +82,7 @@ async function loadPlaylists(selectId) {
 function plLabel(p) {
   const tag = isOwnerOf(p) ? "" : p.collaborative ? " [kollaborativ]" : ` [von ${p.ownerName}]`;
   const cnt = p.total != null ? ` (${p.total})` : "";
-  const dupName = S.playlists.filter((x) => x.name === p.name).length > 1 ? ` · ${p.id.slice(0, 4)}` : "";
+  const dupName = S.playlists.filter((x) => x.name === p.name && x.id !== p.id).length > 0 ? ` · ${p.id.slice(0, 4)}` : "";
   return `${p.name}${cnt}${tag}${dupName}`;
 }
 
@@ -195,7 +195,7 @@ function rowHtml(t, i) {
     (t.local ? `<span class="badge">lokal</span>` : "") +
     (t.type === "episode" ? `<span class="badge">Podcast</span>` : "") +
     (!t.playable && !t.local ? `<span class="badge w" title="In deinem Land nicht abspielbar">nicht verfügbar</span>` : "");
-  const bpm = t.bpm != null ? t.bpm : t.bpmState === "pending" ? `<span class="bpm-pending">…</span>` : "–";
+  const bpm = t.bpm != null ? (t.bpmSource === "version" ? `<span title="BPM einer anderen Fassung desselben Titels">≈${t.bpm}</span>` : t.bpm) : t.bpmState === "pending" ? `<span class="bpm-pending">…</span>` : "–";
   const cls = [S.sel.has(t) ? "sel" : "", S.dups.has(t) ? "dup" : "", !t.playable && !t.local ? "na" : ""].join(" ");
   return `<tr data-i="${i}" class="${cls}">
     <td class="c-num">${i + 1}</td>
@@ -294,6 +294,7 @@ async function enrich() {
     try {
       const r = await getBpm(t);
       t.bpm = r.bpm;
+      t.bpmSource = r.source;
       t.bpmState = "done";
     } catch (e) {
       errors++;

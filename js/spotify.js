@@ -96,7 +96,9 @@ export const me = () => api("/me");
 
 export async function myPlaylists() {
   const list = await getAllPages("/me/playlists", { limit: 50 });
-  return list.filter(Boolean).map((p) => ({
+  // Spotify liefert dieselbe Playlist gelegentlich doppelt -> nach ID entdoppeln
+  const seen = new Set();
+  return list.filter((p) => p && p.id && !seen.has(p.id) && seen.add(p.id)).map((p) => ({
     id: p.id,
     name: p.name || "Unbenannt",
     ownerId: p.owner && p.owner.id,
