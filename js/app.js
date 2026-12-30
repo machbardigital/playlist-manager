@@ -257,7 +257,7 @@ function keyOptions(cur) {
   return `<option value="">unbekannt</option>` + CAMELOT_KEYS.map(([c, k]) => `<option value="${c}"${c === cur ? " selected" : ""}>${c} · ${k}</option>`).join("");
 }
 
-const SRC_TEXT = { reccobeats: "ReccoBeats", community: "setlane-Datenbank, bestätigt", community1: "setlane-Datenbank, ein Beitrag", isrc: "Deezer", search: "Deezer", analysis: "geschätzt aus der Hörprobe", manual: "von Hand", rekordbox: "aus rekordbox", deezer: "Deezer", version: "andere Fassung (Deezer)" };
+const SRC_TEXT = { getsongbpm: "GetSongBPM", reccobeats: "ReccoBeats", community: "setlane-Datenbank, bestätigt", community1: "setlane-Datenbank, ein Beitrag", isrc: "Deezer", search: "Deezer", analysis: "geschätzt aus der Hörprobe", manual: "von Hand", rekordbox: "aus rekordbox", deezer: "Deezer", version: "andere Fassung (Deezer)" };
 
 // Dialog zum Nachtragen. queue: { pos, total } für den Durchlauf durch fehlende Werte.
 function editValues(t, queue = null) {
@@ -596,6 +596,23 @@ async function enrich() {
   }, () => gen !== S.enrichGen);
   if (gen !== S.enrichGen) return;
   cand.forEach((t) => { fillFromCommunitySingles(t); });
+
+  // 1b) GetSongBPM für Titel, denen noch Tempo oder Tonart fehlt
+  try {
+    const need = cand.filter((t) => t.isrc && (t.bpm == null || !t.camelot));
+    if (need.length) {
+      status(`Frage GetSongBPM für ${need.length} Titel…`, "info");
+      const got = await community.songbpm(need);
+      if (gen !== S.enrichGen) return;
+      for (const t of need) {
+        const v = got.get(t.isrc.toUpperCase());
+        if (!v) continue;
+        if (t.bpm == null && v.bpm != null) { t.bpm = v.bpm; t.bpmSource = "getsongbpm"; t.bpmState = "done"; }
+        if (!t.camelot && v.camelot) { t.camelot = v.camelot; t.key = null; t.keySource = "getsongbpm"; }
+        refreshRow(t);
+      }
+    }
+  } catch (e) { console.warn("GetSongBPM", e); }
 
   // 2) Deezer für alles, was noch kein BPM hat
   const todo = S.original.filter((t) => t.bpm == null && !t.local && t.type === "track");

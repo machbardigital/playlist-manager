@@ -98,7 +98,7 @@ export default async function handler(req, res) {
       });
     } catch (e) {
       console.error("songbpm", it.isrc, e.message);
-      if (/429|403/.test(e.message)) limited = true; // Limit erreicht: Rest beim nächsten Mal
+      if (/401|403|429/.test(e.message)) limited = true; // Limit erreicht: Rest beim nächsten Mal
     }
   }
   return res.status(200).json({ results, limited });

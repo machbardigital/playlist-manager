@@ -1,6 +1,6 @@
 // Service Worker: Network-first für die eigenen App-Dateien -> Updates kommen ohne Versions-Hochzählen an,
 // offline wird die zuletzt geladene Version aus dem Cache geliefert. Fremde Domains (Spotify, Deezer) werden nie gecacht.
-const CACHE = "sl-shell-v11";
+const CACHE = "sl-shell-v12";
 const SHELL = [
   "./", "index.html", "styles.css", "manifest.webmanifest",
   "js/app.js", "js/auth.js", "js/config.js", "js/deezer.js", "js/importer.js", "js/match.js", "js/reccobeats.js", "js/setplan.js", "js/library.js", "js/analysis.js", "js/community.js", "vendor/beat-detector.js", "js/spotify.js", "js/store.js", "js/ui.js",

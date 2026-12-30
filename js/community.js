@@ -76,3 +76,36 @@ export async function contribute(items) {
   }
   return saved;
 }
+
+// ---------- GetSongBPM (über unseren Server, Schlüssel bleibt dort) ----------
+export const SONGBPM_URL = "https://setlane.machbar-digital.de/api/songbpm";
+const GSB_FOUND_TTL = 30 * 86400000, GSB_MISS_TTL = 7 * 86400000;
+
+// tracks: Titel mit isrc, artist, name. Liefert Map isrc -> { bpm, camelot }
+export async function songbpm(tracks) {
+  const out = new Map(), todo = [];
+  for (const t of tracks) {
+    const isrc = (t.isrc || "").toUpperCase();
+    if (!/^[A-Z]{2}[A-Z0-9]{3}\d{7}$/.test(isrc)) continue;
+    const c = await getMeta("gsb:" + isrc);
+    if (c && Date.now() - c.ts < (c.v ? GSB_FOUND_TTL : GSB_MISS_TTL)) { if (c.v) out.set(isrc, c.v); continue; }
+    todo.push({ isrc, artist: t.artist, title: t.name });
+  }
+  for (let i = 0; i < todo.length; i += 30) {
+    const part = todo.slice(i, i + 30);
+    let j;
+    try {
+      const r = await fetch(SONGBPM_URL, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ items: part }) });
+      if (!r.ok) break;
+      j = await r.json();
+    } catch { break; }
+    for (const it of part) {
+      if (!(it.isrc in j.results)) continue; // nicht abgefragt (Limit) -> beim nächsten Mal
+      const v = j.results[it.isrc];
+      await setMeta("gsb:" + it.isrc, { v, ts: Date.now() });
+      if (v) out.set(it.isrc, v);
+    }
+    if (j.limited) break;
+  }
+  return out;
+}
