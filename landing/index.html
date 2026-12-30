@@ -135,7 +135,7 @@
     <div class="wrap hero">
       <p class="eyebrow">Geschlossene Beta · kostenlos</p>
       <h1>Playlists, die sich wie ein <em>Set</em> anfühlen.</h1>
-      <p class="lead">setlane liest Tempo und Tonart deiner Spotify-Playlists aus und sortiert sie so, dass die Übergänge passen. Dazu Duplikate finden, Listen importieren und vor jeder Änderung ein Backup. Direkt im Browser.</p>
+      <p class="lead">setlane holt Tempo und Tonart deiner Spotify-Playlists aus mehreren Quellen, zeigt dir, wie sicher jeder Wert ist, und sortiert so, dass die Übergänge passen. Dazu Duplikate finden, Listen importieren und vor jeder Änderung ein Backup. Direkt im Browser.</p>
       <div class="cta-row">
         <a class="btn primary" href="#beta">Platz in der Beta sichern</a>
         <a class="btn" href="#funktionen">Was es kann</a>
@@ -155,9 +155,9 @@
       <div class="wrap">
         <p class="eyebrow">Funktionen</p>
         <h2>Weniger Klicken, bessere Übergänge.</h2>
-        <p class="sub">Spotify zeigt dir weder BPM noch Tonart. setlane schon, und sortiert danach in einem Klick.</p>
+        <p class="sub">Spotify zeigt dir weder BPM noch Tonart. setlane holt sie dir, kennzeichnet Schätzungen und sortiert danach in einem Klick.</p>
         <div class="grid">
-          <div class="cell"><span class="num">01</span><h3>BPM und Tonart</h3><p>Für jeden Titel automatisch, im Camelot-System (8A, 9B …). Dazu ein Energie-Wert und der BPM-Verlauf der ganzen Liste.</p></div>
+          <div class="cell"><span class="num">01</span><h3>BPM und Tonart</h3><p>Tempo für fast jeden Titel, aus Musikdatenbanken oder aus der Hörprobe geschätzt (mit ≈ gekennzeichnet). Tonart im Camelot-System, wo sie bekannt ist. Lücken füllst du per Tippen, mit deiner rekordbox-Analyse oder aus der gemeinsamen setlane-Datenbank.</p></div>
           <div class="cell"><span class="num">02</span><h3>Sortieren, das hält</h3><p>Nach Tempo, Tonart, Energie, Jahr oder gemischt ohne zwei Titel vom selben Act hintereinander. Die Reihenfolge landet auf Wunsch direkt in Spotify.</p></div>
           <div class="cell"><span class="num">03</span><h3>Duplikate finden</h3><p>Auch wenn derselbe Song als Single, Album-Version oder Remaster doppelt drin ist.</p></div>
           <div class="cell"><span class="num">04</span><h3>Listen importieren</h3><p>Aus Text, CSV oder einer Deezer-Playlist. Unsichere Treffer prüfst du vorher selbst, nichts wird blind übernommen.</p></div>
@@ -200,6 +200,7 @@
           <ul class="roadmap">
             <li><span class="tag now">jetzt</span><span>Spotify: Bibliothek, BPM, Tonart, Sortieren, Import, Backups</span></li>
             <li><span class="tag now">neu</span><span>DJ-Set-Planer: baut aus einer Playlist ein Set mit passenden Übergängen, aufbauend, als Welle oder gleichmäßig</span></li>
+            <li><span class="tag now">neu</span><span>Gemeinsame setlane-Datenbank: Analysen aus rekordbox und bestätigte Eingaben aller Nutzer füllen fehlende BPM und Tonarten, besonders bei Neuerscheinungen.</span></li>
             <li><span class="tag now">neu</span><span>Gig-Export: gleicht das Set mit deiner rekordbox-Sammlung ab, erstellt eine Kaufliste für fehlende Titel und eine rekordbox-Playlist für USB. Fehlende BPM schätzt setlane aus der Hörprobe, Tonarten trägst du per Tippen nach.</span></li>
             <li><span class="tag">als Nächstes</span><span>Party-Modus: Gäste wünschen sich Titel per QR-Code</span></li>
             <li><span class="tag">geplant</span><span>YouTube Music und SoundCloud, Playlists zwischen Diensten übertragen</span></li>
@@ -240,9 +241,9 @@
         <p class="eyebrow">Datenschutz</p>
         <h2>Deine Playlists bleiben bei dir.</h2>
         <div class="privacy">
-          <div><h3>Kein eigener Server</h3><p>setlane läuft komplett in deinem Browser. Wir sehen weder deine Playlists noch deinen Hörverlauf.</p></div>
+          <div><h3>Deine Playlists sehen wir nicht</h3><p>setlane läuft in deinem Browser. Weder Playlists noch Hörverlauf landen bei uns. An die gemeinsame Datenbank gehen nur anonyme Werte (Kennung der Aufnahme, BPM, Tonart), abschaltbar.</p></div>
           <div><h3>Kein Passwort bei uns</h3><p>Die Anmeldung läuft direkt über Spotify. setlane bekommt nur die Rechte, die du dort bestätigst.</p></div>
-          <div><h3>Lokal gespeichert</h3><p>BPM-Daten und Backups liegen auf deinem Gerät. Abmelden oder Browserdaten löschen entfernt alles.</p></div>
+          <div><h3>Lokal gespeichert</h3><p>Deine eigenen Werte, die rekordbox-Sammlung und Backups liegen auf deinem Gerät. Abmelden oder Browserdaten löschen entfernt sie.</p></div>
         </div>
       </div>
     </section>
@@ -252,7 +253,7 @@
         <p class="eyebrow">FAQ</p>
         <h2>Häufige Fragen</h2>
         <div class="faq">
-          <details><summary>Woher kommen BPM und Tonart?</summary><p>Spotify gibt diese Werte für neue Apps nicht mehr heraus. setlane fragt sie bei ReccoBeats ab und nutzt Deezer als Ersatzquelle. Bei rund 9 von 10 Titeln klappt das. Fehlt ein Wert, bleibt das Feld leer, statt zu raten.</p></details>
+          <details><summary>Wie zuverlässig sind BPM und Tonart?</summary><p>Spotify gibt diese Werte seit 2024 nicht mehr an neue Apps heraus. setlane nutzt deshalb mehrere Quellen, in dieser Reihenfolge: deine eigenen Werte, deine rekordbox-Analyse, die gemeinsame setlane-Datenbank, die Musikdatenbanken ReccoBeats und Deezer und zuletzt eine Schätzung aus der 30-Sekunden-Hörprobe.</p><p>Unsere Messung an 150 Titeln (Dezember 2026): Die Musikdatenbanken kennen das Tempo bei 74 % der älteren Titel, aber nur bei 11 % der Neuerscheinungen 2025/26. Mit der Schätzung aus der Hörprobe hat setlane bei 98 % aller Titel ein Tempo; die Schätzung stimmte in 87 % der prüfbaren Fälle auf ±2 BPM mit ReccoBeats überein. Die Tonart kennen die Datenbanken bei 61 % der älteren und 11 % der neuen Titel. Aus Hörproben schätzen wir die Tonart bewusst nicht, weil das zu oft danebenliegt. Hier wächst die gemeinsame setlane-Datenbank mit jeder rekordbox-Sammlung, die Nutzer laden.</p><p>Jeder Wert zeigt seine Quelle, Schätzungen tragen ein ≈. Fehlt eine Tonart, bleibt das Feld leer.</p></details>
           <details><summary>Funktioniert das mit fremden Playlists?</summary><p>Lesen kann setlane nur eigene und kollaborative Playlists, das schreibt Spotify so vor. Fremde Listen kopierst du in der Spotify-App einmal in eine eigene Playlist, danach geht alles.</p></details>
           <details><summary>Kann setlane etwas kaputt machen?</summary><p>Vor jeder Änderung an einer Playlist legt setlane ein Backup an. Das Speichern einer neuen Reihenfolge passiert nur, wenn du es auslöst.</p></details>
           <details><summary>Brauche ich eine App aus dem Store?</summary><p>Nein. setlane ist eine Web-App. Am Handy kannst du sie über „Zum Startbildschirm hinzufügen“ wie eine App ablegen.</p></details>
