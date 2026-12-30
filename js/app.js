@@ -442,7 +442,7 @@ function rowHtml(t, i) {
   const cls = [S.sel.has(t) ? "sel" : "", S.dups.has(t) ? "dup" : "", !t.playable && !t.local ? "na" : ""].join(" ");
   return `<tr data-i="${i}" class="${cls}">
     <td class="c-num">${i + 1}</td>
-    <td><div class="t-name">${esc(t.name)}${badges}</div><div class="t-artist">${esc(t.artist)}</div></td>
+    <td><div class="t-name">${esc(t.name)}${badges}</div><div class="t-artist">${esc(t.artist)}${spLink(t)}</div></td>
     <td class="c-bpm">${bpm}</td>
     <td class="c-key">${t.camelot ? `<span class="key" style="--h:${camelotHue(t.camelot)}" title="${esc((keyName(t.key, t.mode) || camelotLabel(t.camelot)) + " · Quelle: " + (SRC_TEXT[t.keySource] || "ReccoBeats"))}">${t.camelot}</span>` : `<span class="muted">–</span>`}</td>
     <td class="c-energy">${t.energy != null ? `<span class="energy" title="Energie ${Math.round(t.energy * 100)} %"><span style="width:${Math.round(t.energy * 100)}%"></span></span>` : ""}</td>
@@ -672,7 +672,14 @@ async function enrich() {
 }
 
 // ---------------- Auswahl ----------------
+// Link zurück zu Spotify je Titel (Pflicht laut Spotify-Entwicklerrichtlinie für angezeigte Metadaten)
+function spLink(t) {
+  if (!t.id || t.local) return "";
+  return ` <a class="sp-link" href="https://open.spotify.com/track/${esc(t.id)}" target="_blank" rel="noopener" title="In Spotify öffnen" aria-label="${esc(t.name)} in Spotify öffnen">Spotify ↗</a>`;
+}
+
 function onRowClick(e) {
+  if (e.target.closest("a")) return;
   const tr = e.target.closest("tr[data-i]");
   if (!tr) return;
   const i = +tr.dataset.i;
@@ -979,7 +986,7 @@ async function showSettings() {
 const SHAPE_HINT = {
   rising: "Vom ruhigsten zum schnellsten Titel, ideal für ein Warm-up.",
   wave: "Steigt bis zum Höhepunkt nach etwa zwei Dritteln und fällt dann wieder ab, wie ein ganzer Abend.",
-  steady: "Bleibt im mittleren Tempo und reiht harmonisch passende Titel aneinander, gut für Dinner oder Lounge.",
+  steady: "Bleibt im mittleren Tempo und reiht harmonisch passende Titel aneinander, gut für ein Essen mit Freunden oder einen ruhigen Abend.",
 };
 const TRANS_TEXT = { good: "passt", ok: "geht", hard: "harter Wechsel", unknown: "unbekannt" };
 const TRANS_SYM = { good: "✓", ok: "≈", hard: "!", unknown: "?" };
@@ -1032,7 +1039,7 @@ function actBuildSet() {
   $("#setChips").innerHTML = chips.map((c, i) => `<span class="chip${i === 0 ? "" : c.includes("hart") ? " warn" : ""}">${esc(c)}</span>`).join("");
   $("#setBody").innerHTML = r.order.map((t, i) => `<tr>
     <td class="c-num">${i + 1}</td>
-    <td><div class="t-name">${esc(t.name)}${t.owned ? `<span class="badge ok">Datei</span>` : ""}</div><div class="t-artist">${esc(t.artist)}</div></td>
+    <td><div class="t-name">${esc(t.name)}${t.owned ? `<span class="badge ok">Datei</span>` : ""}</div><div class="t-artist">${esc(t.artist)}${spLink(t)}</div></td>
     <td class="c-bpm">${t.bpm ?? "–"}</td>
     <td class="c-key">${t.camelot ? `<span class="key" style="--h:${camelotHue(t.camelot)}" title="${esc((keyName(t.key, t.mode) || camelotLabel(t.camelot)) + " · Quelle: " + (SRC_TEXT[t.keySource] || "ReccoBeats"))}">${t.camelot}</span>` : `<span class="muted">–</span>`}</td>
     <td class="c-trans">${transCell(r.order[i - 1], t, maxJump)}</td></tr>`).join("");
