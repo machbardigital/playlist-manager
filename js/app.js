@@ -8,6 +8,7 @@ import { buildSet, rateTransition, bpmGap, keyCost } from "./setplan.js";
 import { findDuplicates, planReorder, planRemoval, spreadShuffle, normalize } from "./match.js";
 import { $, $$, esc, fmtDuration, fmtDate, status, progress, modal, alertBox, confirmBox, promptBox, saveFile, safeFileName } from "./ui.js";
 import { initImport, refreshImportTargets } from "./importer.js";
+import * as community from "./community.js";
 import { estimateBpm, analysisEnabled, setAnalysisEnabled } from "./analysis.js";
 import { parseRekordboxXml, matchAll, isFile, shopLinks, buildRekordboxXml, buildM3u, tapBpm, CAMELOT_KEYS, camelotLabel } from "./library.js";
 
@@ -31,6 +32,7 @@ export const S = {
   overrides: new Map(), // Spotify-ID -> { bpm, camelot } von Hand
   lib: null,            // rekordbox-Sammlung { ts, filename, entries }
   libMatch: new Map(),  // Track-Objekt -> Bibliothekseintrag
+  community: new Map(), // ISRC -> Werte aus der gemeinsamen Datenbank
 };
 
 // ---------------- Allgemein ----------------
@@ -209,11 +211,32 @@ function applyKnownValues(t) {
   else if (le && le.bpm != null) { t.bpm = roundBpm(le.bpm); t.bpmSource = "rekordbox"; t.bpmState = "done"; }
   if (ov && ov.camelot) { t.camelot = ov.camelot; t.keySource = "manual"; t.keyLocked = true; }
   else if (le && le.camelot) { t.camelot = le.camelot; t.keySource = "rekordbox"; t.keyLocked = true; }
+  // Gemeinsame Datenbank: bestätigte Werte gehen vor ReccoBeats, einzelne füllen nur Lücken (siehe enrich)
+  const cv = t.isrc ? S.community.get(t.isrc.toUpperCase()) : null;
+  if (cv) {
+    if (!(ov && ov.bpm != null) && !(le && le.bpm != null) && cv.bpm != null && cv.bpmConf === "bestätigt") { t.bpm = cv.bpm; t.bpmSource = "community"; t.bpmState = "done"; }
+    if (!t.keyLocked && cv.key && cv.keyConf === "bestätigt") { t.camelot = cv.key; t.key = null; t.keySource = "community"; t.keyLocked = true; }
+  }
+}
+
+function fillFromCommunitySingles(t) {
+  const cv = t.isrc ? S.community.get(t.isrc.toUpperCase()) : null;
+  if (!cv) return;
+  if (t.bpm == null && cv.bpm != null && cv.bpmConf === "einzeln") { t.bpm = cv.bpm; t.bpmSource = "community1"; t.bpmState = "done"; }
+  if (!t.camelot && cv.key && cv.keyConf === "einzeln") { t.camelot = cv.key; t.keySource = "community1"; }
+}
+
+// rekordbox-Werte der erkannten Titel anonym in die gemeinsame Datenbank geben
+function shareLibraryValues() {
+  const items = [];
+  for (const [t, e] of S.libMatch) if (t.isrc && (e.bpm != null || e.camelot)) items.push({ isrc: t.isrc, bpm: e.bpm, camelot: e.camelot, src: "rekordbox" });
+  if (items.length) community.contribute(items).then((n) => { if (n) console.info(`setlane-Datenbank: ${n} Werte aus rekordbox geteilt`); });
 }
 
 function matchLibrary() {
   S.libMatch = S.lib && S.lib.entries ? matchAll(S.original.filter((t) => t.type === "track"), S.lib.entries) : new Map();
   S.original.forEach(applyKnownValues);
+  shareLibraryValues();
 }
 
 const isMissing = (t) => t.id && !t.local && t.type === "track" && (t.bpm == null || !t.camelot);
@@ -234,7 +257,7 @@ function keyOptions(cur) {
   return `<option value="">unbekannt</option>` + CAMELOT_KEYS.map(([c, k]) => `<option value="${c}"${c === cur ? " selected" : ""}>${c} · ${k}</option>`).join("");
 }
 
-const SRC_TEXT = { analysis: "geschätzt aus der Hörprobe", manual: "von Hand", rekordbox: "aus rekordbox", reccobeats: "ReccoBeats", deezer: "Deezer", version: "andere Fassung (Deezer)" };
+const SRC_TEXT = { reccobeats: "ReccoBeats", community: "setlane-Datenbank, bestätigt", community1: "setlane-Datenbank, ein Beitrag", isrc: "Deezer", search: "Deezer", analysis: "geschätzt aus der Hörprobe", manual: "von Hand", rekordbox: "aus rekordbox", deezer: "Deezer", version: "andere Fassung (Deezer)" };
 
 // Dialog zum Nachtragen. queue: { pos, total } für den Durchlauf durch fehlende Werte.
 function editValues(t, queue = null) {
@@ -301,6 +324,7 @@ async function saveValues(t, r) {
   if (v) S.overrides.set(t.id, v); else S.overrides.delete(t.id);
   await store.setOverride(t.id, v);
   applyKnownValues(t);
+  if (v && t.isrc) community.contribute([{ isrc: t.isrc, bpm: v.bpm, camelot: v.camelot, src: "manual" }]);
 }
 
 async function actEditSelected() {
@@ -414,13 +438,13 @@ function rowHtml(t, i) {
     (t.owned ? `<span class="badge ok" title="In deiner rekordbox-Sammlung als Datei vorhanden">Datei</span>` : "") +
     (t.type === "episode" ? `<span class="badge">Podcast</span>` : "") +
     (!t.playable && !t.local ? `<span class="badge w" title="In deinem Land nicht abspielbar">nicht verfügbar</span>` : "");
-  const bpm = t.bpm != null ? (t.bpmSource === "version" ? `<span title="BPM einer anderen Fassung desselben Titels">≈${t.bpm}</span>` : t.bpmSource === "analysis" ? `<span class="bpm-est" title="geschätzt aus der 30-Sekunden-Hörprobe">≈${t.bpm}</span>` : t.bpmSource === "manual" || t.bpmSource === "rekordbox" ? `<span class="bpm-own" title="${SRC_TEXT[t.bpmSource]}">${t.bpm}</span>` : t.bpm) : t.bpmState === "pending" ? `<span class="bpm-pending">…</span>` : "–";
+  const bpm = t.bpm != null ? (t.bpmSource === "version" ? `<span title="BPM einer anderen Fassung desselben Titels">≈${t.bpm}</span>` : t.bpmSource === "analysis" ? `<span class="bpm-est" title="geschätzt aus der 30-Sekunden-Hörprobe">≈${t.bpm}</span>` : t.bpmSource === "manual" || t.bpmSource === "rekordbox" || t.bpmSource === "community" ? `<span class="bpm-own" title="${SRC_TEXT[t.bpmSource]}">${t.bpm}</span>` : t.bpmSource ? `<span title="Quelle: ${esc(SRC_TEXT[t.bpmSource] || t.bpmSource)}">${t.bpm}</span>` : t.bpm) : t.bpmState === "pending" ? `<span class="bpm-pending">…</span>` : "–";
   const cls = [S.sel.has(t) ? "sel" : "", S.dups.has(t) ? "dup" : "", !t.playable && !t.local ? "na" : ""].join(" ");
   return `<tr data-i="${i}" class="${cls}">
     <td class="c-num">${i + 1}</td>
     <td><div class="t-name">${esc(t.name)}${badges}</div><div class="t-artist">${esc(t.artist)}</div></td>
     <td class="c-bpm">${bpm}</td>
-    <td class="c-key">${t.camelot ? `<span class="key" style="--h:${camelotHue(t.camelot)}" title="${esc(keyName(t.key, t.mode) || camelotLabel(t.camelot))}">${t.camelot}</span>` : `<span class="muted">–</span>`}</td>
+    <td class="c-key">${t.camelot ? `<span class="key" style="--h:${camelotHue(t.camelot)}" title="${esc((keyName(t.key, t.mode) || camelotLabel(t.camelot)) + " · Quelle: " + (SRC_TEXT[t.keySource] || "ReccoBeats"))}">${t.camelot}</span>` : `<span class="muted">–</span>`}</td>
     <td class="c-energy">${t.energy != null ? `<span class="energy" title="Energie ${Math.round(t.energy * 100)} %"><span style="width:${Math.round(t.energy * 100)}%"></span></span>` : ""}</td>
     <td class="c-year">${t.year ?? "–"}</td><td class="c-dur">${fmtDuration(t.durationMs)}</td></tr>`;
 }
@@ -477,7 +501,8 @@ function renderHead() {
   const h = Math.floor(totalMs / 3600000), m = Math.round((totalMs % 3600000) / 60000);
   const chips = [`${S.original.length} Titel`, h ? `${h} Std ${m} Min` : `${m} Min`];
   if (bpms.length) chips.push(`Ø ${Math.round(bpms.reduce((a, b) => a + b, 0) / bpms.length)} BPM`);
-  if (bpms.length < S.original.length) chips.push(`BPM ${bpms.length}/${S.original.length}`);
+  const est = S.original.filter((t) => t.bpm != null && (t.bpmSource === "analysis" || t.bpmSource === "version")).length;
+  if (bpms.length < S.original.length || est) chips.push(`BPM ${bpms.length}/${S.original.length}${est ? ` · ${est} geschätzt` : ""}`);
   const keyKnown = S.original.filter((t) => t.camelot).length;
   if (keyKnown) chips.push(`Tonart ${keyKnown}/${S.original.length}`);
   let html = chips.map((c) => `<span class="chip">${esc(c)}</span>`).join("");
@@ -548,6 +573,14 @@ async function enrich() {
   cand.forEach((t) => { if (t.bpm == null) t.bpmState = "pending"; });
   renderTable();
 
+  // 0) Gemeinsame setlane-Datenbank (Analysen ganzer Titel aus rekordbox, bestätigte Eingaben)
+  try {
+    const got = await community.lookup(cand);
+    if (gen !== S.enrichGen) return;
+    for (const [k, v] of got) S.community.set(k, v);
+    if (got.size) { cand.forEach(applyKnownValues); renderTable(); }
+  } catch (e) { console.warn("setlane-Datenbank", e); }
+
   // 1) ReccoBeats: BPM, Tonart, Energie in Paketen zu 40 Titeln
   let rbDone = 0;
   await loadFeatures(cand, (t, f) => {
@@ -562,6 +595,7 @@ async function enrich() {
     if (rbDone % 20 === 0) { status(`Lade BPM und Tonart… ${rbDone}/${cand.length}`, "info"); progress(rbDone, cand.length); }
   }, () => gen !== S.enrichGen);
   if (gen !== S.enrichGen) return;
+  cand.forEach((t) => { fillFromCommunitySingles(t); });
 
   // 2) Deezer für alles, was noch kein BPM hat
   const todo = S.original.filter((t) => t.bpm == null && !t.local && t.type === "track");
@@ -898,6 +932,7 @@ async function showSettings() {
     html: `<label class="muted small" for="setTheme">Theme</label><select id="setTheme">${Object.entries(THEMES).map(([k, v]) => `<option value="${k}"${k === currentTheme() ? " selected" : ""}>${v}</option>`).join("")}</select>
       <label class="muted small">Spotify Client-ID</label><input id="setClientId" value="${esc(auth.getClientId())}" />
       <p class="muted small">Redirect URI für das Spotify Dashboard (exakt so eintragen):<br><code>${esc(auth.getRedirectUri())}</code></p>
+      <label class="row" style="gap:8px;margin:8px 0"><input type="checkbox" id="setShare" ${community.shareEnabled() ? "checked" : ""}/> Werte aus rekordbox und eigene Eingaben anonym mit der setlane-Datenbank teilen (nur ISRC, BPM, Tonart)</label>
       <label class="row" style="gap:8px;margin:8px 0"><input type="checkbox" id="setAnalysis" ${analysisEnabled() ? "checked" : ""}/> Fehlendes Tempo aus Hörproben schätzen (Deezer bzw. Apple, Analyse im Browser)</label>
       <p class="muted small">BPM-Cache: ${metaCount} Einträge · eigene Werte: ${S.overrides.size} Titel (bleiben beim Leeren erhalten)</p>
       <p class="muted small">rekordbox-Sammlung: ${S.lib ? `${S.lib.entries.length} Titel aus „${esc(S.lib.filename)}“, ${fmtDate(S.lib.ts)}` : "nicht geladen"}</p>
@@ -914,6 +949,7 @@ async function showSettings() {
       root.querySelector("#setTheme").onchange = (e) => setTheme(e.target.value);
       root.querySelector("#setClearCache").onclick = async () => { await store.clearMeta(); status("BPM-Cache geleert.", "ok"); root.remove(); };
       root.querySelector("#setLogout").onclick = () => { auth.logout(); root.remove(); location.reload(); };
+      root.querySelector("#setShare").onchange = (e) => community.setShareEnabled(e.target.checked);
       root.querySelector("#setAnalysis").onchange = (e) => setAnalysisEnabled(e.target.checked);
       root.querySelector("#setLib").addEventListener("change", async (e) => { const f = e.target.files[0]; if (!f) return; root.remove(); await withBusy(() => loadLibraryFile(f)); });
       const lc = root.querySelector("#setLibClear");
@@ -981,7 +1017,7 @@ function actBuildSet() {
     <td class="c-num">${i + 1}</td>
     <td><div class="t-name">${esc(t.name)}${t.owned ? `<span class="badge ok">Datei</span>` : ""}</div><div class="t-artist">${esc(t.artist)}</div></td>
     <td class="c-bpm">${t.bpm ?? "–"}</td>
-    <td class="c-key">${t.camelot ? `<span class="key" style="--h:${camelotHue(t.camelot)}" title="${esc(keyName(t.key, t.mode) || camelotLabel(t.camelot))}">${t.camelot}</span>` : `<span class="muted">–</span>`}</td>
+    <td class="c-key">${t.camelot ? `<span class="key" style="--h:${camelotHue(t.camelot)}" title="${esc((keyName(t.key, t.mode) || camelotLabel(t.camelot)) + " · Quelle: " + (SRC_TEXT[t.keySource] || "ReccoBeats"))}">${t.camelot}</span>` : `<span class="muted">–</span>`}</td>
     <td class="c-trans">${transCell(r.order[i - 1], t, maxJump)}</td></tr>`).join("");
   $("#setResult").hidden = false;
   $("#setResult").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
