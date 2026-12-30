@@ -100,4 +100,53 @@ test("spreadShuffle vermeidet gleiche Interpreten nebeneinander", () => {
   }
 });
 
+import { keyCost, bpmGap, rateTransition, buildSet, summarize } from "../js/setplan.js";
+
+test("keyCost: Camelot-Nachbarn", () => {
+  assert.equal(keyCost("8A", "8A"), 0);
+  assert.equal(keyCost("8A", "8B"), 1);
+  assert.equal(keyCost("8A", "9A"), 1);
+  assert.equal(keyCost("12A", "1A"), 1);
+  assert.equal(keyCost("8A", "10A"), 2.5);
+  assert.equal(keyCost("8A", "3B"), 5);
+  assert.equal(keyCost(null, "3B"), 3);
+});
+
+test("bpmGap erkennt halbes Tempo", () => {
+  assert.equal(bpmGap(70, 140), 0);
+  assert.equal(bpmGap(124, 128), 4);
+  assert.equal(bpmGap(null, 128), null);
+});
+
+test("buildSet: aufbauend, harmonisch, nichts geht verloren", () => {
+  const keys = ["8A","9A","10A","11A","12A","1A","2A","3A"];
+  const t = keys.map((k, i) => ({ name: "t" + i, bpm: 120 + i * 2, camelot: k }));
+  const shuffled = [t[5], t[2], t[7], t[0], t[3], t[6], t[1], t[4], { name: "ohne", bpm: null, camelot: null }];
+  const r = buildSet(shuffled, { shape: "rising", maxJump: 6, harmonic: true });
+  assert.equal(r.order.length, shuffled.length);
+  assert.equal(new Set(r.order).size, shuffled.length);
+  assert.deepEqual(r.order.slice(0, 8).map((x) => x.name), t.map((x) => x.name));
+  assert.equal(r.order[8].name, "ohne");
+  assert.equal(r.stats.good, 7);
+  assert.equal(r.stats.missing, 1);
+});
+
+test("buildSet: Welle steigt und fällt, Startvorgabe wird beachtet", () => {
+  const t = [];
+  for (let i = 0; i < 20; i++) t.push({ name: "w" + i, bpm: 118 + i, camelot: ((i % 12) + 1) + "A" });
+  const r = buildSet(t, { shape: "wave", maxJump: 6, harmonic: false });
+  const peak = r.order.reduce((m, x, i) => (x.bpm > r.order[m].bpm ? i : m), 0);
+  assert.ok(peak > 8 && peak < 19, "Höhepunkt liegt im hinteren Drittel, nicht ganz am Ende: " + peak);
+  const s = buildSet(t, { shape: "rising", startIndex: 5 });
+  assert.equal(s.order[0].name, "w5");
+});
+
+test("rateTransition", () => {
+  assert.equal(rateTransition({ bpm: 124, camelot: "8A" }, { bpm: 126, camelot: "9A" }), "good");
+  assert.equal(rateTransition({ bpm: 124, camelot: "8A" }, { bpm: 126, camelot: "10A" }), "ok");
+  assert.equal(rateTransition({ bpm: 124, camelot: "8A" }, { bpm: 140, camelot: "3B" }), "hard");
+  assert.equal(rateTransition({ bpm: 124, camelot: null }, { bpm: 126, camelot: "8A" }), "unknown");
+  assert.equal(summarize([{ bpm: 1, camelot: "8A" }]).good, 0);
+});
+
 console.log(`\n${n} Tests bestanden.`);

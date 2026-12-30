@@ -15,7 +15,7 @@
   <link rel="icon" type="image/png" href="icons/icon-192.png" />
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
   <link rel="stylesheet" href="fonts/fonts.css" />
-  <link rel="stylesheet" href="styles.css?v=2.1.0" />
+  <link rel="stylesheet" href="styles.css?v=2.2.0" />
 </head>
 <body>
   <header class="topbar">
@@ -26,7 +26,7 @@
     <nav class="tabs" role="tablist" aria-label="Bereiche">
       <button class="tab active" data-tab="manage" role="tab">Bibliothek</button>
       <button class="tab" data-tab="import" role="tab">Import</button>
-      <button class="tab soon" disabled title="Kommt in einer späteren Version">DJ-Set</button>
+      <button class="tab" data-tab="set" role="tab">DJ-Set</button>
       <button class="tab soon" disabled title="Kommt in einer späteren Version">Party-Modus</button>
     </nav>
     <div class="spacer"></div>
@@ -147,6 +147,50 @@
       </main>
     </div>
 
+    <div id="tabSet" class="page" hidden>
+      <div class="card">
+        <p class="eyebrow">DJ-Set</p>
+        <h2 id="setTitle">Set bauen</h2>
+        <p class="muted small">setlane ordnet die Titel so, dass Tonart (Camelot) und Tempo von Titel zu Titel passen und das Set dem gewählten Verlauf folgt. Die Playlist selbst ändert sich erst, wenn du speicherst.</p>
+        <p id="setNoPl" class="muted">Wähle zuerst in der Bibliothek eine eigene Playlist.</p>
+        <div id="setForm" class="stack">
+          <div>
+            <span class="label">Verlauf</span>
+            <div class="seg" role="group" aria-label="Verlauf" style="margin-top:6px">
+              <button type="button" data-shape="rising" class="active">Aufbauend</button>
+              <button type="button" data-shape="wave">Welle</button>
+              <button type="button" data-shape="steady">Gleichmäßig</button>
+            </div>
+            <p id="setShapeHint" class="muted small" style="margin:6px 0 0">Vom ruhigsten zum schnellsten Titel, ideal für ein Warm-up.</p>
+          </div>
+          <div class="row wrap">
+            <label class="mini" for="setStart">Starttitel</label>
+            <select id="setStart" class="input grow" style="max-width:420px"></select>
+          </div>
+          <div class="row wrap">
+            <label class="mini">Max. BPM-Sprung <input id="setJump" class="input num" type="number" inputmode="numeric" min="1" max="30" value="6" /></label>
+            <label class="mini"><input type="checkbox" id="setHarmonic" checked /> Tonart stärker gewichten</label>
+          </div>
+          <button id="setBuild" class="btn primary big">Set bauen</button>
+        </div>
+      </div>
+      <div id="setResult" class="card" hidden>
+        <p class="eyebrow">Vorschlag</p>
+        <div id="setChips" class="chips" style="margin:8px 0 12px"></div>
+        <div class="table-card">
+          <table class="tracks">
+            <thead><tr><th class="c-num">#</th><th>Titel</th><th class="c-bpm">BPM</th><th class="c-key">Key</th><th class="c-trans">Übergang</th></tr></thead>
+            <tbody id="setBody"></tbody>
+          </table>
+        </div>
+        <div class="row wrap" style="margin-top:12px">
+          <button id="setApply" class="btn solid">In die Bibliothek übernehmen</button>
+          <button id="setAsPlaylist" class="btn">Als neue Playlist speichern</button>
+        </div>
+        <p class="muted small" style="margin:8px 0 0">„Übernehmen“ zeigt das Set in der Bibliothek; dort speicherst du die Reihenfolge mit „Reihenfolge speichern“ in Spotify (mit Backup).</p>
+      </div>
+    </div>
+
     <div id="tabImport" class="page" hidden>
       <div class="card">
         <p class="eyebrow">Schritt 1</p>
@@ -209,7 +253,7 @@
   <nav class="bottom-nav" aria-label="Navigation" hidden>
     <button class="tab" data-tab="manage">Bibliothek</button>
     <button class="tab" data-tab="import">Import</button>
-    <button class="tab soon" disabled>DJ-Set</button>
+    <button class="tab" data-tab="set">DJ-Set</button>
     <button class="tab soon" disabled>Party</button>
   </nav>
 
@@ -220,6 +264,6 @@
 
   <div id="modalRoot"></div>
 
-  <script type="module" src="js/app.js?v=2.1.0"></script>
+  <script type="module" src="js/app.js?v=2.2.0"></script>
 </body>
 </html>

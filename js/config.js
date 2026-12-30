@@ -13,7 +13,7 @@ export const CONFIG = {
     "user-library-read",
     "user-library-modify",
   ],
-  APP_VERSION: "2.1.0",
+  APP_VERSION: "2.2.0",
   // Deezer: max. 50 Requests / 5 s -> mit 160 ms Abstand bleiben wir sicher darunter
   DEEZER_MIN_INTERVAL_MS: 160,
   // "Nicht gefunden"-Ergebnisse nach X Tagen erneut versuchen

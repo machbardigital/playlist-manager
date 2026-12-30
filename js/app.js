@@ -4,6 +4,7 @@ import * as store from "./store.js";
 import { CONFIG } from "./config.js";
 import { getBpm } from "./deezer.js";
 import { loadFeatures, toCamelot, keyName, camelotRank } from "./reccobeats.js";
+import { buildSet, rateTransition, bpmGap, keyCost } from "./setplan.js";
 import { findDuplicates, planReorder, planRemoval, spreadShuffle, normalize } from "./match.js";
 import { $, $$, esc, fmtDuration, fmtDate, status, progress, modal, alertBox, confirmBox, promptBox, saveFile, safeFileName } from "./ui.js";
 import { initImport, refreshImportTargets } from "./importer.js";
@@ -704,6 +705,91 @@ async function showSettings() {
   });
 }
 
+// ---------------- DJ-Set ----------------
+const SHAPE_HINT = {
+  rising: "Vom ruhigsten zum schnellsten Titel, ideal für ein Warm-up.",
+  wave: "Steigt bis zum Höhepunkt nach etwa zwei Dritteln und fällt dann wieder ab, wie ein ganzer Abend.",
+  steady: "Bleibt im mittleren Tempo und reiht harmonisch passende Titel aneinander, gut für Dinner oder Lounge.",
+};
+const TRANS_TEXT = { good: "passt", ok: "geht", hard: "harter Wechsel", unknown: "unbekannt" };
+S.setShape = "rising";
+
+function renderSetForm() {
+  const has = !!(S.pl && S.original.length);
+  $("#setNoPl").hidden = has;
+  $("#setForm").hidden = !has;
+  if (!has || !S.setResult || S.setResult.plId !== S.pl.id) $("#setResult").hidden = true;
+  if (!has) return;
+  $("#setTitle").textContent = `Set aus „${S.pl.name}“ bauen`;
+  const known = S.original.filter((t) => t.bpm != null).length;
+  const sel = $("#setStart");
+  const prev = sel.value;
+  sel.innerHTML = `<option value="">Automatisch (${S.setShape === "steady" ? "mittleres Tempo" : "ruhigster Titel"})</option>` +
+    S.original.map((t, i) => (t.bpm != null ? `<option value="${i}">${esc(t.artist)} – ${esc(t.name)} · ${t.bpm} BPM${t.camelot ? " · " + t.camelot : ""}</option>` : "")).join("");
+  if (prev && sel.querySelector(`option[value="${prev}"]`)) sel.value = prev;
+  $("#setBuild").textContent = known < S.original.length ? `Set bauen (${known} von ${S.original.length} Titeln mit BPM)` : "Set bauen";
+  $$("[data-shape]").forEach((b) => b.classList.toggle("active", b.dataset.shape === S.setShape));
+  $("#setShapeHint").textContent = SHAPE_HINT[S.setShape];
+}
+
+function transCell(a, b, maxJump) {
+  if (!a) return `<span class="trans unknown" title="Erster Titel"><span>Start</span></span>`;
+  const r = rateTransition(a, b, maxJump);
+  const g = bpmGap(a.bpm, b.bpm);
+  const k = keyCost(a.camelot, b.camelot);
+  const keyTxt = !a.camelot || !b.camelot ? "Tonart unbekannt" : k === 0 ? "gleiche Tonart" : k === 1 ? "Nachbar-Tonart" : k === 2.5 ? "Energiesprung (+2)" : "Tonarten passen nicht";
+  const tip = `${keyTxt}${g != null ? `, ${Math.round(g)} BPM Unterschied` : ""}`;
+  return `<span class="trans ${r}" title="${esc(tip)}"><i></i><span>${TRANS_TEXT[r]}</span></span>`;
+}
+
+function actBuildSet() {
+  if (!S.pl || !S.original.length) return;
+  const maxJump = Math.max(1, Math.min(30, parseInt($("#setJump").value, 10) || 6));
+  const startVal = $("#setStart").value;
+  const r = buildSet(S.original, { shape: S.setShape, maxJump, harmonic: $("#setHarmonic").checked, startIndex: startVal === "" ? null : +startVal });
+  S.setResult = { ...r, maxJump, plId: S.pl.id };
+  const total = Math.max(1, r.order.length - 1);
+  const chips = [
+    `${r.stats.good} von ${total} Übergängen passen`,
+    r.stats.ok ? `${r.stats.ok} gehen` : "",
+    r.stats.hard ? `${r.stats.hard} harte Wechsel` : "",
+    r.stats.missing ? `${r.stats.missing} ohne BPM am Ende` : "",
+  ].filter(Boolean);
+  $("#setChips").innerHTML = chips.map((c, i) => `<span class="chip${i === 0 ? "" : c.includes("hart") ? " warn" : ""}">${esc(c)}</span>`).join("");
+  $("#setBody").innerHTML = r.order.map((t, i) => `<tr>
+    <td class="c-num">${i + 1}</td>
+    <td><div class="t-name">${esc(t.name)}</div><div class="t-artist">${esc(t.artist)}</div></td>
+    <td class="c-bpm">${t.bpm ?? "–"}</td>
+    <td class="c-key">${t.camelot ? `<span class="key" style="--h:${camelotHue(t.camelot)}" title="${esc(keyName(t.key, t.mode))}">${t.camelot}</span>` : `<span class="muted">–</span>`}</td>
+    <td class="c-trans">${transCell(r.order[i - 1], t, maxJump)}</td></tr>`).join("");
+  $("#setResult").hidden = false;
+  $("#setResult").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+  status(`Set vorgeschlagen: ${r.stats.good} von ${total} Übergängen passen harmonisch und im Tempo.`, "ok");
+}
+
+function actApplySet() {
+  if (!S.setResult) return;
+  S.ordered = S.setResult.order.slice();
+  S.sortKey = "set";
+  for (const id of ["#fText", "#fBpmMin", "#fBpmMax", "#fYearMin", "#fYearMax"]) $(id).value = "";
+  applyFilter();
+  $$('.tab[data-tab="manage"]')[0].click();
+  status(S.canEdit ? "Set übernommen. Mit „Reihenfolge speichern“ sicherst du es in Spotify." : "Set übernommen. Diese Playlist ist nur lesbar: speichere das Set als neue Playlist.", "info");
+}
+
+async function actSetAsPlaylist() {
+  if (!S.setResult) return;
+  const tracks = S.setResult.order;
+  const name = await promptBox("Set als neue Playlist", `Name der neuen Playlist (${tracks.length} Titel):`, `${S.pl.name} (Set)`);
+  if (!name) return;
+  await withBusy(async () => {
+    const r = await createFromTracks(name, tracks, `DJ-Set erstellt mit setlane aus „${S.pl.name}“.`);
+    await loadPlaylists(r.pl.id);
+    await loadTracks(r.pl.id);
+    status(`„${name}“ mit ${r.count} Titeln erstellt.`, "ok");
+  });
+}
+
 // ---------------- Verdrahtung ----------------
 function wire() {
   $("#btnLogin").onclick = () => auth.startLogin().catch(handleError);
@@ -715,11 +801,17 @@ function wire() {
     $$(".tab[data-tab]").forEach((x) => x.classList.toggle("active", x.dataset.tab === S.tab));
     $("#tabManage").hidden = S.tab !== "manage";
     $("#tabImport").hidden = S.tab !== "import";
+    $("#tabSet").hidden = S.tab !== "set";
+    if (S.tab === "set") renderSetForm();
     $("#selBar").hidden = S.tab !== "manage" || S.sel.size === 0;
     document.body.classList.toggle("has-selbar", S.tab === "manage" && S.sel.size > 0);
     window.scrollTo(0, 0);
   }));
   $$("[data-theme-btn]").forEach((b) => (b.onclick = () => setTheme(b.dataset.themeBtn)));
+  $$("[data-shape]").forEach((b) => (b.onclick = () => { S.setShape = b.dataset.shape; renderSetForm(); }));
+  $("#setBuild").onclick = actBuildSet;
+  $("#setApply").onclick = actApplySet;
+  $("#setAsPlaylist").onclick = () => actSetAsPlaylist().catch(handleError);
   $("#plSearch").addEventListener("input", renderSidebar);
   $("#plList").addEventListener("click", (e) => {
     const b = e.target.closest(".pl-item");

@@ -168,6 +168,15 @@ table.tracks { width: 100%; border-collapse: collapse; min-width: 600px; }
 .bpm-pending { color: var(--muted); opacity: 0.5; }
 .empty { color: var(--muted); text-align: center; padding: 40px 12px; }
 
+/* DJ-Set */
+.c-trans { width: 120px; font-size: 13px; white-space: nowrap; }
+.trans { display: inline-flex; align-items: center; gap: 6px; }
+.trans i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; background: var(--muted); }
+.trans.good i { background: var(--ok); }
+.trans.ok i { background: var(--warn); opacity: .8; }
+.trans.hard i { background: var(--danger); }
+.trans.unknown { color: var(--muted); }
+
 /* Import */
 .page { max-width: 900px; margin: 0 auto; padding: 24px 20px; }
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 18px; margin-bottom: 14px; }
@@ -247,6 +256,8 @@ table.tracks { width: 100%; border-collapse: collapse; min-width: 600px; }
   .c-bpm { width: 46px; font-size: 14px; }
   .c-key { width: 50px; }
   .c-dur, .tracks th.c-dur { display: none; }
+  .c-trans { width: 76px; }
+  .trans span { display: none; }
   .tracks td { padding: 9px 6px; }
   .actions { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 2px; }
   .actions .btn { flex: 0 0 auto; }
