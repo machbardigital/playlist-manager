@@ -3,6 +3,7 @@ import * as sp from "./spotify.js";
 import * as store from "./store.js";
 import { CONFIG } from "./config.js";
 import { getBpm } from "./deezer.js";
+import { loadFeatures, toCamelot, keyName, camelotRank } from "./reccobeats.js";
 import { findDuplicates, planReorder, planRemoval, spreadShuffle, normalize } from "./match.js";
 import { $, $$, esc, fmtDuration, fmtDate, status, progress, modal, alertBox, confirmBox, promptBox, saveFile, safeFileName } from "./ui.js";
 import { initImport, refreshImportTargets } from "./importer.js";
@@ -200,7 +201,7 @@ function rowHtml(t, i) {
   return `<tr data-i="${i}" class="${cls}">
     <td class="c-num">${i + 1}</td>
     <td><div class="t-name">${esc(t.name)}${badges}</div><div class="t-artist">${esc(t.artist)}</div></td>
-    <td class="c-bpm">${bpm}</td><td class="c-year">${t.year ?? "–"}</td><td class="c-dur">${fmtDuration(t.durationMs)}</td></tr>`;
+    <td class="c-bpm">${bpm}</td><td class="c-key" title="${esc(keyName(t.key, t.mode))}">${t.camelot ?? "–"}</td><td class="c-year">${t.year ?? "–"}</td><td class="c-dur">${fmtDuration(t.durationMs)}</td></tr>`;
 }
 
 function renderTable() {
@@ -232,7 +233,8 @@ function updateUi() {
   if (has) {
     const owner = isOwnerOf(S.pl) ? "eigene Playlist" : S.pl.collaborative ? "kollaborativ" : `von ${S.pl.ownerName} – nur lesen`;
     const bpmKnown = S.original.filter((t) => t.bpm != null).length;
-    $("#plInfo").textContent = `${S.original.length} Titel · ${owner} · BPM bekannt: ${bpmKnown}/${S.original.length}` + (orderChanged() ? " · ⚠ Reihenfolge geändert (nicht gespeichert)" : "");
+    const keyKnown = S.original.filter((t) => t.camelot).length;
+    $("#plInfo").textContent = `${S.original.length} Titel · ${owner} · BPM: ${bpmKnown}/${S.original.length} · Tonart: ${keyKnown}/${S.original.length}` + (orderChanged() ? " · ⚠ Reihenfolge geändert (nicht gespeichert)" : "");
   } else $("#plInfo").textContent = "";
 
   const n = S.sel.size;
@@ -250,8 +252,10 @@ const sorters = {
   name: (t) => (t.name || "").toLocaleLowerCase("de"),
   artist: (t) => (t.artist || "").toLocaleLowerCase("de"),
   added: (t) => (t.addedAt ? Date.parse(t.addedAt) : null),
+  key: (t) => camelotRank(t.camelot),
+  energy: (t) => t.energy,
 };
-const defaultAsc = { bpm: true, year: true, name: true, artist: true, added: false };
+const defaultAsc = { bpm: true, year: true, name: true, artist: true, added: false, key: true, energy: true };
 
 function sortBy(key) {
   if (!S.pl) return;
@@ -284,11 +288,29 @@ function sortBy(key) {
 // ---------------- BPM-Anreicherung ----------------
 async function enrich() {
   const gen = ++S.enrichGen;
-  const todo = S.original.filter((t) => t.bpm == null && !t.local && t.type === "track");
-  todo.forEach((t) => (t.bpmState = "pending"));
-  renderTable();
-  let done = 0, errors = 0;
   const t0 = Date.now();
+  const cand = S.original.filter((t) => t.id && !t.local && t.type === "track");
+  cand.forEach((t) => { if (t.bpm == null) t.bpmState = "pending"; });
+  renderTable();
+
+  // 1) ReccoBeats: BPM, Tonart, Energie in Paketen zu 40 Titeln
+  let rbDone = 0;
+  await loadFeatures(cand, (t, f) => {
+    if (gen !== S.enrichGen) return;
+    rbDone++;
+    if (f) {
+      if (f.bpm != null && t.bpm == null) { t.bpm = f.bpm; t.bpmSource = "reccobeats"; t.bpmState = "done"; }
+      t.key = f.key; t.mode = f.mode; t.camelot = toCamelot(f.key, f.mode);
+      t.energy = f.energy; t.danceability = f.danceability;
+    }
+    refreshRow(t);
+    if (rbDone % 20 === 0) { status(`Lade BPM und Tonart… ${rbDone}/${cand.length}`, "info"); progress(rbDone, cand.length); }
+  }, () => gen !== S.enrichGen);
+  if (gen !== S.enrichGen) return;
+
+  // 2) Deezer für alles, was noch kein BPM hat
+  const todo = S.original.filter((t) => t.bpm == null && !t.local && t.type === "track");
+  let done = 0, errors = 0;
   for (const t of todo) {
     if (gen !== S.enrichGen) return;
     try {
@@ -313,11 +335,12 @@ async function enrich() {
   if (gen !== S.enrichGen) return;
   progress(0, null);
   updateUi();
-  if (todo.length && (Date.now() - t0 > 1500 || errors)) {
+  cand.forEach((t) => { if (t.bpmState === "pending") { t.bpmState = "done"; refreshRow(t); } });
+  if (cand.length && (Date.now() - t0 > 1500 || errors)) {
     status(errors ? `BPM fertig – ${errors} Abfragen fehlgeschlagen (werden beim nächsten Laden erneut versucht).` : "BPM-Analyse fertig.", errors ? "err" : "ok");
   }
-  else if (todo.length) status(`${S.original.length} Titel geladen${S.canEdit ? "" : " (nur lesen)"}.`, "ok");
-  if (todo.length && S.sortKey === "bpm") { S.sortAsc.bpm = !S.sortAsc.bpm; sortBy("bpm"); }
+  else if (cand.length) status(`${S.original.length} Titel geladen${S.canEdit ? "" : " (nur lesen)"}.`, "ok");
+  if (cand.length && ["bpm", "key", "energy"].includes(S.sortKey)) { S.sortAsc[S.sortKey] = !S.sortAsc[S.sortKey]; sortBy(S.sortKey); }
 }
 
 // ---------------- Auswahl ----------------
@@ -506,14 +529,14 @@ async function actExport() {
   if (!fmt) return;
   const base = safeFileName(S.pl.name);
   if (fmt === "csv") {
-    const head = ["Position", "Titel", "Kuenstler", "Album", "BPM", "Jahr", "Dauer", "ISRC", "Hinzugefuegt", "Spotify_URI"];
-    const rows = S.view.map((t, i) => [i + 1, t.name, t.artist, t.album, t.bpm ?? "", t.year ?? "", fmtDuration(t.durationMs), t.isrc, t.addedAt ? t.addedAt.slice(0, 10) : "", t.uri]);
+    const head = ["Position", "Titel", "Kuenstler", "Album", "BPM", "Camelot", "Tonart", "Energie", "Jahr", "Dauer", "ISRC", "Hinzugefuegt", "Spotify_URI"];
+    const rows = S.view.map((t, i) => [i + 1, t.name, t.artist, t.album, t.bpm ?? "", t.camelot ?? "", keyName(t.key, t.mode), t.energy != null ? Math.round(t.energy * 100) : "", t.year ?? "", fmtDuration(t.durationMs), t.isrc, t.addedAt ? t.addedAt.slice(0, 10) : "", t.uri]);
     const csv = "﻿" + [head, ...rows].map((r) => r.map(csvCell).join(";")).join("\r\n");
     await saveFile(`${base}.csv`, "text/csv;charset=utf-8", csv);
   } else if (fmt === "txt") {
     await saveFile(`${base}.txt`, "text/plain;charset=utf-8", S.view.map((t) => `${t.artist} - ${t.name}`).join("\n"));
   } else {
-    const data = { app: "playlist-manager", version: 1, exportedAt: new Date().toISOString(), playlist: { id: S.pl.id, name: S.pl.name }, items: S.view.map((t) => ({ uri: t.uri, name: t.name, artist: t.artist, isrc: t.isrc, bpm: t.bpm, year: t.year, local: t.local })) };
+    const data = { app: "playlist-manager", version: 1, exportedAt: new Date().toISOString(), playlist: { id: S.pl.id, name: S.pl.name }, items: S.view.map((t) => ({ uri: t.uri, name: t.name, artist: t.artist, isrc: t.isrc, bpm: t.bpm, camelot: t.camelot, energy: t.energy, year: t.year, local: t.local })) };
     await saveFile(`${base}.json`, "application/json", JSON.stringify(data, null, 1));
   }
   status("Export erstellt.", "ok");

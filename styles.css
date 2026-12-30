@@ -93,8 +93,8 @@ table.tracks { width: 100%; border-collapse: collapse; }
 .tracks tr.dup td:first-child { box-shadow: inset 3px 0 0 var(--warn); }
 .tracks tr.na { opacity: 0.5; }
 .c-num { width: 42px; color: var(--muted); font-variant-numeric: tabular-nums; }
-.c-bpm, .c-year, .c-dur { width: 58px; text-align: right; font-variant-numeric: tabular-nums; }
-.tracks th.c-bpm, .tracks th.c-year, .tracks th.c-dur { text-align: right; }
+.c-bpm, .c-key, .c-year, .c-dur { width: 58px; text-align: right; font-variant-numeric: tabular-nums; }
+.tracks th.c-bpm, .tracks th.c-key, .tracks th.c-year, .tracks th.c-dur { text-align: right; }
 .t-name { font-weight: 600; overflow-wrap: anywhere; }
 .t-artist { color: var(--muted); font-size: 0.85rem; overflow-wrap: anywhere; }
 .badge { display: inline-block; font-size: 0.65rem; padding: 0 4px; border-radius: 3px; background: #444; color: #ddd; margin-left: 4px; vertical-align: middle; }
@@ -146,7 +146,7 @@ table.tracks { width: 100%; border-collapse: collapse; }
   body { font-size: 14px; }
   .c-year, .tracks th.c-year { display: none; }
   .c-num { width: 30px; }
-  .c-bpm, .c-dur { width: 46px; }
+  .c-bpm, .c-key, .c-dur { width: 42px; }
   .tracks td { padding: 8px 5px; }
   .actions .btn { flex: 1 1 45%; }
   .sorts .btn { flex: 1 1 30%; }
