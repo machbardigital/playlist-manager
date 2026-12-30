@@ -548,7 +548,7 @@ async function actClone(useView = false) {
   const name = await promptBox(useView ? "Ansicht als neue Playlist" : "Playlist klonen", `Name der neuen Playlist (${tracks.length} Titel):`, useView ? `${S.pl.name} (Auswahl)` : `${S.pl.name} (Kopie)`);
   if (!name) return;
   await withBusy(async () => {
-    const r = await createFromTracks(name, tracks, `Erstellt mit Crowdcue aus „${S.pl.name}“.`);
+    const r = await createFromTracks(name, tracks, `Erstellt mit setlane aus „${S.pl.name}“.`);
     await loadPlaylists(r.pl.id);
     await loadTracks(r.pl.id);
     status(`„${name}“ mit ${r.count} Titeln erstellt${r.skipped ? ` (${r.skipped} lokale übersprungen)` : ""}.`, "ok");
@@ -691,7 +691,7 @@ async function showSettings() {
       <p class="muted small">BPM-Cache: ${metaCount} Einträge</p>
       <div class="row wrap"><button class="btn small" id="setClearCache">BPM-Cache leeren</button>
       <button class="btn small danger" id="setLogout">Abmelden</button></div>
-      <p class="muted small">Version ${CONFIG.APP_VERSION} · Daten: ReccoBeats, Deezer · <a href="https://crowdcue.machbar-digital.de/datenschutz" target="_blank" rel="noopener">Datenschutz</a> · <a href="https://machbar-digital.de/impressum" target="_blank" rel="noopener">Impressum</a></p>`,
+      <p class="muted small">Version ${CONFIG.APP_VERSION} · Daten: ReccoBeats, Deezer · <a href="https://setlane.machbar-digital.de/datenschutz" target="_blank" rel="noopener">Datenschutz</a> · <a href="https://machbar-digital.de/impressum" target="_blank" rel="noopener">Impressum</a></p>`,
     buttons: [
       { label: "Abbrechen", value: null },
       { label: "Speichern", kind: "primary", value: (root) => { auth.setClientId(root.querySelector("#setClientId").value); return true; } },

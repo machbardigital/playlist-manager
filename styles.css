@@ -1,4 +1,4 @@
-/* Crowdcue – Themes über CSS-Variablen. Standard: Kontrast */
+/* setlane – Themes über CSS-Variablen. Standard: Kontrast */
 :root, [data-theme="kontrast"] {
   --bg: #000000; --surface: #0E0E0E; --surface2: #262626; --line: #4A4A4A;
   --text: #FFFFFF; --muted: #C7C7C7; --accent: #5AA9FF; --on-accent: #000000; --hover: #1A1A1A;

@@ -1,6 +1,6 @@
 {
-  "name": "Crowdcue",
-  "short_name": "Crowdcue",
+  "name": "setlane",
+  "short_name": "setlane",
   "description": "Playlists nach BPM und Tonart ordnen, importieren und verwalten",
   "start_url": "./",
   "scope": "./",

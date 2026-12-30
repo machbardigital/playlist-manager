@@ -1,4 +1,4 @@
-# Crowdcue (vormals Playlist Manager) v2.0
+# setlane (vormals Crowdcue bzw. Playlist Manager) v2.1
 
 Web-App (PWA) zum Verwalten, Sortieren und Importieren von Spotify-Playlists. Läuft direkt im Browser (PC und iPhone) und kommt ohne Server aus. Gehostet wird sie über GitHub Pages.
 Nachfolger des Python-Tools „Spotify Universal Playlist Manager & Importer“.

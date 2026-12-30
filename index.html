@@ -3,25 +3,25 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>Crowdcue</title>
-  <meta name="description" content="Crowdcue – Playlists nach BPM und Tonart ordnen, importieren und mit Gästen teilen." />
+  <title>setlane</title>
+  <meta name="description" content="setlane – Playlists nach BPM und Tonart ordnen, importieren und mit Gästen teilen." />
   <meta name="theme-color" content="#000000" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="Crowdcue" />
+  <meta name="apple-mobile-web-app-title" content="setlane" />
   <script>try{document.documentElement.dataset.theme=localStorage.getItem("cc_theme")||"kontrast"}catch(e){}</script>
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" type="image/png" href="icons/icon-192.png" />
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
   <link rel="stylesheet" href="fonts/fonts.css" />
-  <link rel="stylesheet" href="styles.css?v=2.0.2" />
+  <link rel="stylesheet" href="styles.css?v=2.1.0" />
 </head>
 <body>
   <header class="topbar">
-    <a class="brand" href="./" aria-label="Crowdcue Startseite">
+    <a class="brand" href="./" aria-label="setlane Startseite">
       <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><rect width="28" height="28" rx="8" fill="var(--accent)"></rect><path d="M8 18V10M12 20V8M16 17v-6M20 15v-2" stroke="var(--on-accent)" stroke-width="2.4" stroke-linecap="round"></path></svg>
-      <span>crowdcue</span>
+      <span>setlane</span>
     </a>
     <nav class="tabs" role="tablist" aria-label="Bereiche">
       <button class="tab active" data-tab="manage" role="tab">Bibliothek</button>
@@ -50,17 +50,17 @@
     <div class="login-card">
       <p class="eyebrow">Beta</p>
       <h1>Deine Playlists, nach Tempo und Tonart sortiert.</h1>
-      <p class="muted">Crowdcue ordnet Spotify-Playlists nach BPM und Camelot-Tonart, findet Duplikate und importiert Listen aus Text, CSV oder Deezer. Alles läuft im Browser, deine Daten bleiben auf diesem Gerät.</p>
+      <p class="muted">setlane ordnet Spotify-Playlists nach BPM und Camelot-Tonart, findet Duplikate und importiert Listen aus Text, CSV oder Deezer. Alles läuft im Browser, deine Daten bleiben auf diesem Gerät.</p>
       <button id="btnLogin" class="btn primary big">Mit Spotify anmelden</button>
       <details class="hint">
         <summary>Einrichtung (einmalig)</summary>
         <ol>
           <li>Im <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noopener">Spotify Developer Dashboard</a> die App öffnen → <b>Settings</b>.</li>
           <li>Unter <b>Redirect URIs</b> exakt diese Adresse eintragen:<br /><code id="loginRedirect"></code></li>
-          <li>Unter <b>User Management</b> die Spotify-Konten eintragen, die Crowdcue nutzen sollen (max. 5).</li>
+          <li>Unter <b>User Management</b> die Spotify-Konten eintragen, die setlane nutzen sollen (max. 5).</li>
         </ol>
       </details>
-      <p class="muted small" style="margin-top:18px"><a href="https://crowdcue.machbar-digital.de/">Über Crowdcue</a> · <a href="https://crowdcue.machbar-digital.de/datenschutz">Datenschutz</a> · <a href="https://machbar-digital.de/impressum">Impressum</a></p>
+      <p class="muted small" style="margin-top:18px"><a href="https://setlane.machbar-digital.de/">Über setlane</a> · <a href="https://setlane.machbar-digital.de/datenschutz">Datenschutz</a> · <a href="https://machbar-digital.de/impressum">Impressum</a></p>
     </div>
   </section>
 
@@ -220,6 +220,6 @@
 
   <div id="modalRoot"></div>
 
-  <script type="module" src="js/app.js?v=2.0.2"></script>
+  <script type="module" src="js/app.js?v=2.1.0"></script>
 </body>
 </html>
