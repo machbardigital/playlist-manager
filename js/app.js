@@ -1083,13 +1083,15 @@ async function boot() {
 
   showApp();
   await withBusy(async () => {
-    try { S.overrides = await store.getAllOverrides(); S.lib = await store.loadLibrary(); } catch (e) { console.warn("Lokale Daten nicht lesbar", e); }
+    let dbErr = null;
+    try { S.overrides = await store.getAllOverrides(); S.lib = await store.loadLibrary(); } catch (e) { dbErr = e; console.warn("Lokale Daten nicht lesbar", e); }
     S.user = await sp.me();
     const nm = S.user.display_name || S.user.id;
     $("#userName").textContent = nm.slice(0, 1).toUpperCase();
     $("#userName").title = nm;
     $("#userName").hidden = false;
     await loadPlaylists();
+    if (dbErr) alertBox("Lokaler Speicher blockiert", dbErr.code === "blocked" ? dbErr.message : "Eigene Werte, Backups und die rekordbox-Sammlung sind gerade nicht lesbar. Die App läuft trotzdem; bitte später neu laden.");
   });
 }
 

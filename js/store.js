@@ -20,8 +20,19 @@ function openDb() {
       if (!db.objectStoreNames.contains("overrides")) db.createObjectStore("overrides");
       if (!db.objectStoreNames.contains("library")) db.createObjectStore("library");
     };
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
+    req.onsuccess = () => {
+      const db = req.result;
+      // Neuere Version in einem anderen Tab: Verbindung freigeben, damit deren Upgrade nicht blockiert
+      db.onversionchange = () => { db.close(); dbPromise = null; };
+      resolve(db);
+    };
+    req.onerror = () => { dbPromise = null; reject(req.error); };
+    req.onblocked = () => {
+      dbPromise = null;
+      const e = new Error("setlane ist noch in einem anderen Tab mit einer älteren Version geöffnet. Bitte den anderen Tab schließen oder neu laden, dann diese Seite neu laden.");
+      e.code = "blocked";
+      reject(e);
+    };
   });
   return dbPromise;
 }
@@ -46,16 +57,19 @@ const reqP = (r) => new Promise((res, rej) => { r.onsuccess = () => res(r.result
 // ---------- Metadaten-Cache ----------
 const memMeta = new Map();
 
+export let lastDbError = null;
+
 export async function getMeta(key) {
   if (memMeta.has(key)) return memMeta.get(key);
-  const v = await tx("meta", "readonly", (s) => reqP(s.get(key)));
+  let v = null;
+  try { v = await tx("meta", "readonly", (s) => reqP(s.get(key))); } catch (e) { lastDbError = e; return null; }
   if (v) memMeta.set(key, v);
   return v || null;
 }
 
 export async function setMeta(key, value) {
   memMeta.set(key, value);
-  await tx("meta", "readwrite", (s) => { s.put(value, key); });
+  try { await tx("meta", "readwrite", (s) => { s.put(value, key); }); } catch (e) { lastDbError = e; }
 }
 
 export async function clearMeta() {
